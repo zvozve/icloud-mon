@@ -27,12 +27,31 @@ Windows 上 iCloud Drive（Store 版）的同步状态监控器。
 | **相册** | 相册有什么数据？ | 图库/Asset/缩略图实有数 + 启用状态来源 |
 | **密码** | 钥匙串里有多少？ | 网站密码/通用密码/密钥条数 + 启用状态来源 |
 | **书签** | 书签同步到哪了？ | 客户端/服务端/同步记录/待删记录数 + 启用状态来源 |
-| **设置** | 怎么配？ | 类别启用、侧边栏顺序、默认启动页、自启动、刷新间隔、卡死阈值、同步根目录、日志、系统通知 |
+| **设置** | 怎么配？ | 界面主题、类别启用、侧边栏顺序、默认启动页、自启动、刷新间隔、卡死阈值、同步根目录、日志、系统通知 |
 
 侧边栏顺序：**首页固定最前、设置固定最后**（不可调），中间四类可用 ↑↓ 调整，
 顺序存进 `QSettings`（`HKCU\Software\iCloudMon\iCloudMon` 的 `nav/order`）。
 默认启动页同样持久化（`nav/defaultPage`），只在启动时取一次 ——
 不做成绑定，否则用户一改设置当前页就被拽走。
+
+### 界面主题（深色 / 浅色 / 跟随系统）
+
+两套配色都定义在 `ui/Theme.qml`（单例）里的 `pDark` / `pLight` 两张调色板，
+组件只引用 `Theme.xxx`，**不写死颜色** —— 所以调整配色只改这一个文件，
+不用碰任何页面。
+
+设置页顶部三档互斥：**跟随系统（默认） / 浅色 / 深色**。
+
+| 档位 | 行为 |
+|---|---|
+| 跟随系统 | 读 `Application.styleHints.colorScheme`（Qt 6.8 的 Windows 平台插件从 `AppsUseLightTheme` 取），系统切换深浅色时界面立即跟着变，不用重启 |
+| 浅色 | 固定浅色 |
+| 深色 | 固定深色（1.0.8 及以前的界面） |
+
+用户选择存在 `QSettings` 的 `ui/themeMode`（`auto` / `light` / `dark`，
+非法值归一为 `auto`）。`Theme` 是单例、不读上下文属性，模式由 `Main.qml`
+从 `Bridge.themeMode` 同步进来 —— 单一真相源留在 C++ 侧。
+
 
 ### ⚠ 关键：四类的启用状态为什么必须手动指定
 
@@ -157,7 +176,7 @@ icloud-mon/
 │  └─ IcloudMonitor.cpp   ★ 已下线: C++ 直读 db 的旧实现, 已被 Python 旁路取代。
 │                           文件留作参考, 不参与构建, 确认旁路稳定后可删。
 ├─ ui/             QML 界面（全部平铺, 不分子目录 —— 见下方说明）
-│  ├─ Theme.qml          深色主题单例（pragma Singleton）
+│  ├─ Theme.qml          全局主题单例（深/浅两套调色板 + 跟随系统）
 │  ├─ Main.qml           外壳: 左侧导航(6 页) + 命令栏 + StackLayout
 │  ├─ NavIcon.qml        导航图标（图元绘制, 不依赖图标字体; 含 folder/file/upload/download/trash 图元）
 │  ├─ NavItem.qml        导航项（选中指示条 / 折叠态 / ToolTip）
@@ -815,3 +834,5 @@ Python 侧按 `ready → sample` 的**真实调用顺序**压测唯一入口：�
 | iCloud 图标 | selfhst/icloud（Iconify），官方彩色渐变 SVG | 商标归 Apple Inc. | `resources/icloud.svg`；本项目仅作只读展示用途，不修改、不重新分发变形版本 |
 
 iCloud Drive 的状态库由 Apple 创建，本项目**只读**，不修改、不上传。
+
+> AI生成

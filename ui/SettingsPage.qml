@@ -98,6 +98,66 @@ Item {
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
 
             // ══════════════════════════════════════════════════
+            //  界面主题 (跟随系统 / 浅色 / 深色)
+            // ══════════════════════════════════════════════════
+            // 三档互斥, 用一排分段按钮而不是下拉: 选项只有三个, 一眼能选,
+            // 也省得为一个设置再多展开一层下拉。
+            //
+            // 选中态用 kind="primary"(实心强调色), 未选中用 ghost。
+            // ★ 选择写 Bridge.themeMode(持久化在 QSettings), Theme.mode
+            //   由 Main.qml 跟随它 —— 这里不直接改 Theme, 单一真相源留在
+            //   C++ 侧, 否则重启后界面和配置会对不上。
+            RowLayout {
+                Layout.fillWidth: true
+
+                ColumnLayout {
+                    spacing: 1
+                    Layout.fillWidth: true
+                    Label {
+                        text: "界面主题"
+                        color: Theme.textHi
+                        font.pixelSize: Theme.fsBody
+                        font.bold: true
+                    }
+                    Label {
+                        text: "「跟随系统」随 Windows 的浅色/深色设置自动切换，"
+                              + "在系统里改主题后本程序立即跟着变。当前生效："
+                              + Theme.effectiveLabel
+                        color: Theme.textLo
+                        font.pixelSize: Theme.fsSmall
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
+
+                RowLayout {
+                    spacing: 6
+                    Layout.alignment: Qt.AlignVCenter
+
+                    // 三个按钮的 key 与 Bridge.themeMode 的取值一一对应
+                    // (auto/light/dark), 不再单独维护一份映射表。
+                    Repeater {
+                        model: [ { key: "auto",  label: "跟随系统" },
+                                 { key: "light", label: "浅色" },
+                                 { key: "dark",  label: "深色" } ]
+
+                        delegate: AppButton {
+                            required property var modelData
+                            kind: Bridge.themeMode === modelData.key ? "primary"
+                                                                    : "ghost"
+                            // 给一个宽度下限: "浅色"/"深色"只有两个字, 不加下限
+                            // 会明显比"跟随系统"窄一圈, 并排看着参差
+                            minW: 68
+                            text: modelData.label
+                            onClicked: Bridge.themeMode = modelData.key
+                        }
+                    }
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
+
+            // ══════════════════════════════════════════════════
             //  开机自启动
             // ══════════════════════════════════════════════════
             RowLayout {

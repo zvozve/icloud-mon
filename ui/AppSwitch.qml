@@ -54,7 +54,7 @@ Switch {
         implicitHeight: Theme.switchH
 
         radius: height / 2
-        color: control.checked ? Theme.ok : Theme.bgInput
+        color: control.checked ? Theme.ok : Theme.switchOff
         border.width: 1
         border.color: control.checked ? Theme.ok : Theme.borderHi
         // 禁用态半透明, 一眼看得出点不动

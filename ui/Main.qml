@@ -80,8 +80,15 @@ ApplicationWindow {
         return ""
     }
 
-    // 启动时按用户设置的默认启动页定位
-    Component.onCompleted: currentKey = Bridge.defaultPage
+    // 启动时按用户设置的默认启动页定位, 并把持久化的主题模式同步给 Theme。
+    //
+    // ★ 主题模式为什么在这里转一手: Theme 是 QML 单例, 由引擎创建,
+    //   不保证能解析到主窗口的 context property(Bridge)。显式把值赋给
+    //   Theme.mode 最稳; 后续设置页改动由下面的 Connections 跟着同步。
+    Component.onCompleted: {
+        Theme.mode = Bridge.themeMode
+        currentKey = Bridge.defaultPage
+    }
 
     // ══════════════════════════════════════════════════════════════
     //  标题栏关闭按钮的行为(设置页可切换)
@@ -185,6 +192,13 @@ ApplicationWindow {
         }
         function onIcloudStateChanged() {
             win.ipcTimer.restart()
+        }
+        // 设置变更(含界面主题) -> 把模式同步给 Theme 单例。
+        // settingsChanged 也会因刷新间隔等其它设置触发, 所以先比较再赋值,
+        // 避免每次改任意设置都让整棵界面重算一遍颜色。
+        function onSettingsChanged() {
+            if (Theme.mode !== Bridge.themeMode)
+                Theme.mode = Bridge.themeMode
         }
     }
 

@@ -9,7 +9,7 @@ import QtQuick.Layouts 1.15
 Rectangle {
     id: root
     implicitHeight: content.implicitHeight + Theme.sp * 2
-    color: "#2d1b1e"                       // 暗红底
+    color: Theme.alertBg                    // 告警底色(深色暗红 / 浅色淡红)
     radius: Theme.radius
     border.color: Theme.err
     border.width: 1
@@ -54,7 +54,7 @@ Rectangle {
             Label {
                 text: Bridge.anomalyDetail
                 visible: text !== ""
-                color: "#d8a0a0"
+                color: Theme.alertText
                 font.pixelSize: Theme.fsSmall
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true

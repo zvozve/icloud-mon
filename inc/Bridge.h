@@ -323,6 +323,12 @@ class Bridge : public QObject
     // 关掉后只剩托盘图标提示, 不打扰。默认 true 保持既有行为。
     Q_PROPERTY(bool    minimizeNotify READ minimizeNotify WRITE setMinimizeNotify
                          NOTIFY settingsChanged)
+    // 界面主题: "auto"(跟随系统) / "light"(浅色) / "dark"(深色)。
+    // 这里只存**用户的选择**(持久化在 QSettings: ui/themeMode); 系统当前
+    // 是明是暗由 QML 的 Theme 单例读 Application.styleHints.colorScheme 得知
+    // (Qt 6.5+, 系统切换时自动跟随)。
+    Q_PROPERTY(QString themeMode READ themeMode WRITE setThemeMode
+                         NOTIFY settingsChanged)
 
     // ── 异常 ──
     Q_PROPERTY(bool    anomalous READ anomalous NOTIFY anomalyChanged)
@@ -515,6 +521,7 @@ public:
     int     stallSec() const { return m_stallSec; }
     bool    closeToTray() const { return m_closeToTray; }
     bool    minimizeNotify() const { return m_minimizeNotify; }
+    QString themeMode() const { return m_themeMode; }
 
     bool    anomalous() const { return m_anomalous; }
     // 系统通知通道是否可用(见 Q_PROPERTY 段说明)
@@ -558,6 +565,8 @@ public:
     void setStallSec(int s);
     void setCloseToTray(bool on);
     void setMinimizeNotify(bool on);
+    // 主题模式。只接受 auto/light/dark, 其余值一律归一为 auto。
+    void setThemeMode(const QString &mode);
 
     // 日志路径(供设置页展示)
     QString logDir() const { return log::logDir(); }
@@ -654,6 +663,9 @@ private:
     bool    m_closeToTray = false;
     // 关闭窗口到后台时弹不弹系统通知(持久化: ui/minimizeNotify, 默认 true)
     bool    m_minimizeNotify = true;
+    // 界面主题模式(持久化: ui/themeMode)。默认 "auto" 跟随系统 ——
+    // 浅色/深色/跟随系统三档里, 跟随系统是桌面软件最合理的默认。
+    QString m_themeMode = QStringLiteral("auto");
 };
 
 }  // namespace icloud

@@ -2,7 +2,8 @@
 //  main.cpp  -  iCloud Drive 同步状态监控器
 //
 //  数据来源: iCloudDrive.db (SQLite), 只读。
-//  界面: QML (Qt Quick Controls 2), 深色主题。
+//  界面: QML (Qt Quick Controls 2), 深色/浅色两套配色, 可在设置页选择
+//        跟随系统(默认) / 浅色 / 深色。
 //  日志: spdlog, 按天切分, 输出到 exe 同级\log\
 // ======================================================================
 // windows.h 要放在 Qt 头文件之前, 避免顺序引起的宏冲突。

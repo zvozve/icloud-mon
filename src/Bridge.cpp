@@ -893,6 +893,15 @@ void Bridge::loadUiSettings()
     // 默认 true = 关窗到后台时仍提示"仍在后台运行", 与历史行为一致。
     m_minimizeNotify =
         s.value(QStringLiteral("ui/minimizeNotify"), true).toBool();
+    // 界面主题。默认 "auto"(跟随系统); 旧版只有深色, 但主题是这次新增的
+    // 能力, 新老用户都按"跟随系统"起步更合理 —— 想要固定深色在设置页选。
+    // 非法值(配置被改坏/空)一律归一为 auto, 否则 Theme 会落到"非 light 非 dark"
+    // 的夹缝里, 行为很难预期。
+    m_themeMode = s.value(QStringLiteral("ui/themeMode"),
+                          QStringLiteral("auto")).toString();
+    if (m_themeMode != QStringLiteral("light")
+        && m_themeMode != QStringLiteral("dark"))
+        m_themeMode = QStringLiteral("auto");
 }
 
 void Bridge::setMinimizeNotify(bool on)
@@ -922,6 +931,28 @@ void Bridge::setCloseToTray(bool on)
 
     log::userAction(on ? QStringLiteral("退出按钮 -> 关闭窗口但进程后台常驻")
                        : QStringLiteral("退出按钮 -> 直接结束程序"));
+    emit settingsChanged();
+}
+
+void Bridge::setThemeMode(const QString &mode)
+{
+    // 只接受三个合法值; 其他值(含空串)一律归一为 auto。
+    const QString m = (mode == QStringLiteral("light")
+                       || mode == QStringLiteral("dark"))
+                          ? mode
+                          : QStringLiteral("auto");
+    if (m == m_themeMode)
+        return;
+    m_themeMode = m;
+
+    QSettings s = paths::userSettings();
+    s.setValue(QStringLiteral("ui/themeMode"), m);
+    s.sync();
+
+    log::userAction(QStringLiteral("界面主题 -> %1")
+                        .arg(m == QStringLiteral("light") ? QStringLiteral("浅色")
+                           : m == QStringLiteral("dark")  ? QStringLiteral("深色")
+                                                           : QStringLiteral("跟随系统")));
     emit settingsChanged();
 }
 
