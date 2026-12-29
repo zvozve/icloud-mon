@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iCloudMon 界面设计评估与重构方案</title>
+<!-- cover:variant=center, reason=内部设计评审文档, 克制正式, 居中封面 -->
+<!-- visual:images=0, art=none, icons=none, motion=fade, reason=代码级评审+CSS线框图足够, 不配写实图 -->
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { min-height: 100%; }
+body {
+  position: relative;
+  font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", "Noto Sans SC", sans-serif;
+  color: #1F2329;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 40px 24px;
+  background: linear-gradient(160deg, #FAF9FD 0%, #FFFFFF 45%, #E9E2FA 100%);
+  min-height: 100vh;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 45% 35% at 12% 8%, rgba(255,255,255,0.55) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 30% at 88% 90%, rgba(255,255,255,0.45) 0%, transparent 55%);
+}
+body > * { position: relative; z-index: 1; }
+
+.title {
+  position: relative;
+  overflow: hidden;
+  padding: 56px 40px;
+  text-align: center;
+  background: linear-gradient(135deg, #6D4DFF 0%, #8B6CFF 50%, #C2A6FF 100%);
+  color: #ffffff;
+  border-radius: 16px;
+  margin-bottom: 24px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+}
+.title::before {
+  content: '';
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 70% 55% at 18% 82%, rgba(255,255,255,0.12) 0%, transparent 60%),
+    radial-gradient(ellipse 55% 40% at 82% 18%, rgba(255,255,255,0.08) 0%, transparent 55%);
+  pointer-events: none;
+}
+.title > *:not([data-decor="true"]) { position: relative; z-index: 1; }
+.title h1 { font-size: 28px; font-weight: 800; margin: 0 0 14px 0; letter-spacing: 1px; color: #ffffff; }
+.title .accent-line { width: 48px; height: 3px; background: rgba(255,255,255,0.85); margin: 0 auto 18px; border-radius: 2px; }
+.title p { font-size: 15px; color: rgba(255,255,255,0.85); margin: 0; line-height: 1.7; }
+
+h1.heading {
+  font-size: 28px;
+  color: #7B61FF;
+  margin: 36px 0 16px 0;
+  font-weight: 700;
+  border-left: 4px solid #A78BFA;
+  padding-left: 16px;
+}
+h2.heading {
+  font-size: 22px;
+  color: #7B61FF;
+  margin: 28px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #E2DBFF;
+  font-weight: 600;
+}
+.sec-tag { display: inline-block; font-size: 12px; color: #5B3FD9; background: #E2DBFF; border-radius: 999px; padding: 2px 12px; font-weight: 600; margin: 28px 0 8px; }
+
+.paragraph { font-size: 15px; color: #1F2329; line-height: 1.8; margin: 0 0 16px 0; }
+.list { margin: 0 0 16px 0; padding-left: 24px; font-size: 15px; color: #1F2329; line-height: 1.8; }
+.list li { margin-bottom: 8px; }
+.list li::marker { color: #A78BFA; }
+
+.doc-section {
+  background: #FFFFFF;
+  border-radius: 14px;
+  padding: 24px 28px;
+  margin: 0 0 16px 0;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+}
+.doc-section.alt { background: #EFEAFC; box-shadow: none; }
+
+.callout {
+  margin: 0 0 16px 0;
+  padding: 16px 24px;
+  background: #F0ECFF;
+  border-left: 4px solid #A78BFA;
+  border-radius: 8px;
+}
+.callout[data-variant="warning"] { background: #FFF3E0; border-left-color: #FE9611; }
+.callout[data-variant="quote"]   { background: #f0fdfa; border-left-color: #14b8a6; }
+.callout p { font-size: 15px; color: #1F2329; margin: 0; line-height: 1.8; }
+
+.table-wrap {
+  background: #FFFFFF;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+  overflow: hidden;
+  margin: 0 0 16px 0;
+}
+.table-caption {
+  padding: 12px 16px;
+  background: linear-gradient(135deg, #E2DBFF, #F0ECFF);
+  color: #7B61FF;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  border-bottom: 1px solid #E3E6EB;
+}
+table.table { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+table.table thead th {
+  padding: 12px 16px;
+  text-align: left;
+  background: #E2DBFF;
+  color: #7B61FF;
+  font-weight: 700;
+  border-bottom: 2px solid #E3E6EB;
+  word-break: break-word;
+}
+table.table tbody td { padding: 12px 16px; border-bottom: 1px solid #E3E6EB; color: #1F2329; word-break: break-word; }
+table.table tbody tr:last-child td { border-bottom: none; }
+table.table tbody tr:hover { background: #F0ECFF; }
+
+.stat-grid { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 16px 0; }
+.stat {
+  flex: 1 1 170px;
+  min-width: 0;
+  text-align: center;
+  padding: 24px;
+  background: #FFFFFF;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  border-top: 3px solid #A78BFA;
+}
+.stat .num { font-size: 28px; color: #6D4DFF; font-weight: 800; line-height: 1.1; }
+.stat .label { font-size: 12px; color: #5C6273; margin-top: 6px; }
+
+.timeline { list-style: none; padding: 0; margin: 0 0 16px 0; }
+.timeline li {
+  position: relative;
+  padding-left: 28px;
+  padding-bottom: 18px;
+  border-left: 2px solid #E2DBFF;
+  margin-left: 6px;
+}
+.timeline li:last-child { border-left-color: transparent; padding-bottom: 0; }
+.timeline li::before {
+  content: '';
+  position: absolute;
+  left: -7px; top: 5px;
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: #A78BFA;
+  border: 2px solid #F7F8FA;
+  box-shadow: 0 0 0 2px #E2DBFF;
+}
+.timeline strong { font-size: 14px; color: #6D4DFF; }
+.timeline p { font-size: 15px; color: #1F2329; margin: 4px 0 0 0; line-height: 1.8; }
+
+.card-grid { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 16px 0; }
+.card-grid[data-cols="2"] .card { flex: 1 1 calc((100% - 24px) / 2); min-width: 0; }
+.card-grid[data-cols="4"] .card { flex: 1 1 calc((100% - 52px) / 4); min-width: 0; }
+.card {
+  flex: 1;
+  background: #FFFFFF;
+  padding: 24px;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  border-top: 3px solid #A78BFA;
+}
+.card h3 { font-size: 18px; color: #7B61FF; margin: 0 0 8px 0; font-weight: 700; }
+.card p  { font-size: 14px; color: #5C6273; margin: 0; line-height: 1.7; }
+
+/* ========== 界面线框图(评审用) ========== */
+.wf {
+  background: #FFFFFF;
+  border: 1px solid #E3E6EB;
+  border-radius: 10px;
+  padding: 16px;
+  margin: 0 0 6px 0;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+.wf-cap { font-size: 13px; color: #5B3FD9; font-weight: 600; margin: 0 0 10px 0; }
+.wf-row { display: flex; gap: 6px; margin-bottom: 6px; }
+.wf-row:last-child { margin-bottom: 0; }
+.wf-box {
+  border: 1px solid #E3E6EB;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #1F2329;
+  background: #F7F8FA;
+  min-width: 0;
+  line-height: 1.6;
+}
+.wf-box.solid { background: #E2DBFF; border-color: #A78BFA; color: #5B3FD9; }
+.wf-box.ghost { background: #FFFFFF; }
+.wf-box.deep  { background: #EFEAFC; }
+.wf-box.pill  { border-radius: 999px; padding: 3px 12px; white-space: nowrap; }
+.wf-fill { flex: 1 1 0; min-width: 0; }
+.wf-note { font-size: 12px; color: #5C6273; margin: 8px 0 16px 0; line-height: 1.7; }
+.wf-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #A78BFA; margin-right: 6px; vertical-align: middle; }
+.wf-dot.ok { background: #0ABF7C; }
+.wf-dot.warn { background: #FE9611; }
+
+.divider { margin: 32px 0; text-align: center; user-select: none; }
+.divider .line { display: inline-block; width: 36px; height: 1px; vertical-align: middle; background: linear-gradient(to right, transparent, #E2DBFF); }
+.divider .line:last-child { background: linear-gradient(to left, transparent, #E2DBFF); }
+.divider .diamond { display: inline-block; width: 8px; height: 8px; margin: 0 12px; vertical-align: middle; transform: rotate(45deg); background: #A78BFA; border-radius: 1px; box-shadow: 0 0 0 2px #F7F8FA; }
+
+.end_page {
+  margin-top: 24px;
+  padding: 56px 24px;
+  text-align: center;
+  background: linear-gradient(135deg, #E2DBFF 0%, #F0ECFF 100%);
+  border-radius: 16px;
+}
+.end_page h1 { font-size: 28px; color: #7B61FF; margin: 0 0 16px 0; font-weight: 800; }
+.end_page p  { font-size: 15px; color: #5C6273; margin: 0; line-height: 1.8; }
+
+@media screen and (max-width: 600px) {
+  body { padding: 16px !important; }
+  h1 { font-size: 22px !important; }
+  h2 { font-size: 18px !important; }
+  h3 { font-size: 16px !important; }
+  .stat-grid, .card-grid, .wf-row { flex-direction: column; }
+}
+
+@media print {
+  body { padding: 0 !important; margin: 0 !important; background: #F7F8FA; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body::before { display: none; }
+  .title, .end_page { border-radius: 0; box-shadow: none; }
+  .doc-section, .card, .stat, .table-wrap, .wf { box-shadow: none; border: 1px solid #E3E6EB; }
+  section { break-inside: auto !important; }
+  .wf, .callout, .stat, .card { break-inside: avoid !important; }
+  table.table { break-inside: auto !important; }
+  table.table tr { break-inside: avoid !important; }
+  .stat-grid[data-cols="4"] { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .stat-grid[data-cols="4"] .stat { flex: none; min-width: 0; padding: 18px 8px; }
+  .stat-grid[data-cols="4"] .stat .num { font-size: 24px; }
+  .stat-grid[data-cols="4"] .stat .label { font-size: 10px; margin-top: 4px; }
+}
+</style>
+</head>
+<body class="mode-doc" data-palette="violet">
+
+  <!-- ===== 封面 ===== -->
+  <section class="title">
+    <h1>iCloudMon 界面设计评估与重构方案</h1>
+    <div class="accent-line"></div>
+    <p>基于 ui/ 下全部 16 个 QML 组件的代码级走查 · 逐页功能性与一致性分析 · 五期渐进式重构路线</p>
+  </section>
+
+  <!-- ===== 评估范围 ===== -->
+  <p class="sec-tag">00 · 范围与结论</p>
+  <h1 class="heading">评估范围与总体结论</h1>
+  <div class="doc-section">
+    <p class="paragraph">本轮通读了全部界面代码：Main / HomePage / DrivePage / CategoryPage / SettingsPage 五个页面文件，
+    StatusCard / QueuePanel / PcsPanel / AlertBanner 四个业务组件，
+    AppButton / AppSwitch / AppSlider / AppComboBox / NavItem / NavIcon 六个基础件，以及 Theme 单例；
+    并结合离屏截图（深浅两套主题、首页/云盘/设置三页）核对实际渲染效果。</p>
+    <ul class="list">
+      <li><strong>功能层</strong>：信息真实、口径严谨（待处理排除「仅云端」、删除队列用回收站对应），这部分是本项目的核心资产，全部保留。</li>
+      <li><strong>结构层</strong>：全局状态缺一个「常驻可见位」，页面顶部锚点形态不一，云盘页单列五块缺乏主次。</li>
+      <li><strong>一致性层</strong>：控件已统一到 App* 组件，但圆角、状态点、行高、进度条、斑马纹等细节 token 尚未收敛，共梳理出 24 项问题。</li>
+    </ul>
+  </div>
+  <aside class="callout" data-variant="tip">
+    <p>本文档只做分析与方案，<strong>未改动任何 QML/C++ 代码</strong>；readme 的精简属于文档任务，不影响程序。所有建议标注了分期，确认后可按期实施。</p>
+  </aside>
+
+  <div class="stat-grid" data-cols="4">
+    <div class="stat"><div class="num">6</div><div class="label">页面（首页/云盘/三类合一/设置）</div></div>
+    <div class="stat"><div class="num">16</div><div class="label">QML 文件（页面 5 + 组件 11）</div></div>
+    <div class="stat"><div class="num">24</div><div class="label">梳理出的问题点</div></div>
+    <div class="stat"><div class="num">5</div><div class="label">重构分期（P1–P5）</div></div>
+  </div>
+
+  <!-- ===== 现状总览 ===== -->
+  <p class="sec-tag">01 · 现状</p>
+  <h1 class="heading">现状总览</h1>
+  <p class="paragraph">整体框架仿 UWP NavigationView：左侧通高导航（可折叠成纯图标）+ 右侧内容区，
+  无顶栏（原顶栏已拆解并入各页），右下角 Toast 承载操作反馈与系统通知的前台副本。</p>
+
+  <div class="wf">
+    <div class="wf-cap">现状框架 — 全局状态分散在各页内部，框架层没有常驻状态位</div>
+    <div class="wf-row" data-layout="row">
+      <div class="wf-box deep" style="flex:0 0 150px">
+        ☰ iCloud 监控<br>· 首页<br>· 云盘<br>· 相册<br>· 密码<br>· 书签<br>────────<br>· 设置
+      </div>
+      <div class="wf-box ghost wf-fill">
+        <div class="wf-row" data-layout="row">
+          <div class="wf-box wf-fill" style="text-align:center;color:#5C6273">（无顶栏 — 内容直接顶到窗口上沿）</div>
+        </div>
+        <div class="wf-row" data-layout="row">
+          <div class="wf-box wf-fill" style="height:150px;color:#5C6273">页面内容（每页首元素形态不一：首页是信息密集的控制面板，云盘是状态卡，类别页是标题面板，设置是纯文字标题）</div>
+        </div>
+        <div class="wf-row" data-layout="row">
+          <div class="wf-box pill" style="margin-left:auto">Toast（右下角）</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="wf-note">导航栏：首页固定最前、设置固定最后，中间四类可排序；未启用的类别直接从侧边栏隐藏。</p>
+
+  <div class="table-wrap">
+    <div class="table-caption">页面职责与首屏构成</div>
+    <table class="table" data-caption="页面职责与首屏构成">
+      <colgroup><col style="width:14%"><col style="width:30%"><col style="width:56%"></colgroup>
+      <thead><tr><th>页面</th><th>回答的问题</th><th>首屏构成（自上而下）</th></tr></thead>
+      <tbody>
+        <tr><td>首页</td><td>四类同步各自开着吗</td><td>iCloud 运行面板（开关/版本/更新时间/刷新/进程/游标）→ 提示文案 → 卡死告警横幅 → 类别卡片列表</td></tr>
+        <tr><td>云盘</td><td>云盘现在在干什么</td><td>状态卡（30px 状态名）→ 上传/下载/删除三队列 → 云端状态分布 → 待处理项 → 回收站</td></tr>
+        <tr><td>相册/密码/书签</td><td>这类有什么数据</td><td>64px 标题面板（状态点+名称+未启用角标）→ 未启用说明 → 摘要 → 明细 → 启用状态来源 → 备注</td></tr>
+        <tr><td>设置</td><td>怎么配</td><td>主题三档 → 自启动 → 关窗行为 → 通知开关 → 两个滑块 → 同步根目录 → 日志 → 系统通知 → 类别启用 → 侧边栏排序 → 启动页 → 路径信息 → 仓库链接</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ===== 逐页评估 ===== -->
+  <p class="sec-tag">02 · 逐页评估</p>
+  <h1 class="heading">逐页评估</h1>
+
+  <h2 class="heading">全局框架（Main.qml）</h2>
+  <p class="paragraph">顶栏删除的动机成立（状态归云盘、开关归首页、避免每页重复噪音），
+  但它带走了一个不该带走的职责：<strong>全局状态的常驻可见位</strong>。现在的结果是状态分散在两个页面内部，
+  站在其余四页时完全不可感知。</p>
+  <div class="table-wrap">
+    <div class="table-caption">全局框架问题（4 项）</div>
+    <table class="table" data-caption="全局框架问题">
+      <colgroup><col style="width:9%"><col style="width:33%"><col style="width:26%"><col style="width:32%"></colgroup>
+      <thead><tr><th>编号</th><th>问题</th><th>影响</th><th>建议方向</th></tr></thead>
+      <tbody>
+        <tr><td>G1</td><td>各页首元素形态不一：面板/状态卡/标题面板/纯文字四种开场</td><td>切换页面时视觉锚点漂移，顶部对齐感缺失</td><td>统一 40px 顶栏：页名 + 状态 chip（见 6.1）</td></tr>
+        <tr><td>G2</td><td>同步状态名只在云盘页状态卡、告警横幅只在首页出现</td><td>停在类别页/设置页时对「正在同步什么」零感知，告警可能被错过</td><td>状态提升到顶栏；告警横幅随状态全局置顶</td></tr>
+        <tr><td>G3</td><td>采样时刻「更新 HH:MM:SS」只在首页显示</td><td>其余页面无法判断数据新鲜度</td><td>并入顶栏状态 chip，全页可见</td></tr>
+        <tr><td>G4</td><td>未启用类别从侧边栏直接消失</td><td>入口可发现性差，得先进设置才能找回；容易忘记「还有这个类别」</td><td>灰化显示 + 「未启用」小标，设置里提供隐藏开关</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="heading">首页（HomePage.qml）</h2>
+  <p class="paragraph">首页注释自述「只做一件事：一眼看清四类」，但顶部 iCloud 运行面板塞进了
+  开关、运行状态、版本、采样时刻、刷新按钮、四个进程名、同步游标七类信息，
+  是全程序密度最高的一块 —— 入口页实际成了控制台。</p>
+  <div class="table-wrap">
+    <div class="table-caption">首页问题（3 项）</div>
+    <table class="table" data-caption="首页问题">
+      <colgroup><col style="width:9%"><col style="width:33%"><col style="width:26%"><col style="width:32%"></colgroup>
+      <thead><tr><th>编号</th><th>问题</th><th>影响</th><th>建议方向</th></tr></thead>
+      <tbody>
+        <tr><td>H1</td><td>入口页定位与高密度控制面板冲突；进程/游标属软件状态细节</td><td>四类卡片（本页主题）被压到次视觉权重</td><td>控制面板收窄为一行命令区；进程/游标细节移入云盘页或折叠</td></tr>
+        <tr><td>H2</td><td>类别卡片单列纵排、固定 96px 高，可点击性仅靠整行 MouseArea + 一个「›」</td><td>信息量低却占满首屏，四卡要用 384px 纵向空间</td><td>2×2 网格 + 每卡一个核心数字 + 明确的进入按钮语义</td></tr>
+        <tr><td>H3</td><td>「点卡片进入对应页面看细节」教学文案常驻</td><td>占一行且长期无增量信息</td><td>并入卡片 hover 态 Tooltip，或首次后弱化</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="heading">云盘页（DrivePage.qml）</h2>
+  <p class="paragraph">云盘页是信息最全的一页，也是问题最集中的一页：五个大块单列等权重排布，
+  在默认窗口高度 620px 下需要滚动 2–3 屏才能看完，而绝大多数时间「待处理=0、回收站=空」，
+  大量滚动是为了确认「没有事」。</p>
+  <div class="table-wrap">
+    <div class="table-caption">云盘页问题（4 项）</div>
+    <table class="table" data-caption="云盘页问题">
+      <colgroup><col style="width:9%"><col style="width:33%"><col style="width:26%"><col style="width:32%"></colgroup>
+      <thead><tr><th>编号</th><th>问题</th><th>影响</th><th>建议方向</th></tr></thead>
+      <tbody>
+        <tr><td>D1</td><td>状态卡/三队列/分布/待处理/回收站五块等权重单列</td><td>无主次，必须滚动；空闲时滚动全是「确认无事」的成本</td><td>三段式：状态 hero → 三队列 → Tabs 明细（见 6.3）</td></tr>
+        <tr><td>D2</td><td>状态名 30px（fsHuge）与其余标题 13px 层差过大</td><td>状态卡成了唯一视觉焦点，但其信息量并不配得上</td><td>状态名降到 20px，与页标题同档</td></tr>
+        <tr><td>D3</td><td>高度策略不统一：待处理/回收站手算高度公式，QueuePanel/PcsPanel 用 implicitHeight 自撑</td><td>手算公式随字号/间距变化即回归（注释里记录过多次踩坑）</td><td>统一走内容自撑；确实需要限高的列表用 max 高度裁剪</td></tr>
+        <tr><td>D4</td><td>列表行高 24/26/28/40 四种，斑马纹三种底色（bgPanel 交替 / bgCard 交替 / 全 bgCard），无统一 ListRow</td><td>同类内容观感不一致，新列表每次重新发明</td><td>抽 ListRow 组件：固定行高 32、统一斑马纹 token</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="heading">相册 / 密码 / 书签（CategoryPage.qml）</h2>
+  <p class="paragraph">三页共用一个数据驱动页面是好的设计（加类别零改动）。
+  问题在于「启用状态」这个信息在本页、首页卡片、设置页三处重复表达，以及明细区用 RowLayout 模拟表格缺表头。</p>
+  <div class="table-wrap">
+    <div class="table-caption">类别页问题（3 项）</div>
+    <table class="table" data-caption="类别页问题">
+      <colgroup><col style="width:9%"><col style="width:33%"><col style="width:26%"><col style="width:32%"></colgroup>
+      <thead><tr><th>编号</th><th>问题</th><th>影响</th><th>建议方向</th></tr></thead>
+      <tbody>
+        <tr><td>C1</td><td>「启用状态来源」块 + 首页「启用状态：手动指定」 + 设置页类别区，同一信息三处</td><td>信息冗余，维护三处文案</td><td>本页保留一行小结并入标题面板，详情只在设置页</td></tr>
+        <tr><td>C2</td><td>明细区 label 固定 110px + value 的两列 RowLayout，无表头、无行分隔</td><td>超过约 10 行后可读性明显下降，数字列不对齐感弱</td><td>换成统一样式的两列表（带表头与行分隔）</td></tr>
+        <tr><td>C3</td><td>未启用时仅顶部加说明条，全部明细仍展示</td><td>「数据可能不更新」的预期管理全靠文案</td><td>明细区加半透明遮罩 + 空态提示，明确「只读快照」</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="heading">设置页（SettingsPage.qml）</h2>
+  <p class="paragraph">设置项功能完整、每项都有解释文案（这点很好），但 11 个区块单列平铺只靠 1px 分隔线切分，
+  主题/行为/数据/导航混排，找一个设置要靠肉眼扫。</p>
+  <div class="table-wrap">
+    <div class="table-caption">设置页问题（3 项）</div>
+    <table class="table" data-caption="设置页问题">
+      <colgroup><col style="width:9%"><col style="width:33%"><col style="width:26%"><col style="width:32%"></colgroup>
+      <thead><tr><th>编号</th><th>问题</th><th>影响</th><th>建议方向</th></tr></thead>
+      <tbody>
+        <tr><td>S1</td><td>11+ 项单列平铺，无分组小节标题</td><td>缺少信息架构，扫读成本高</td><td>分四组：主题与外观 / 监控行为 / 数据与路径 / 导航与类别（见 6.5）</td></tr>
+        <tr><td>S2</td><td>「类别启用状态」与「侧边栏顺序」两个相关区块相隔 6 个区块</td><td>同属「导航内容管理」却要来回滚</td><td>合并为「导航与类别」一组，相邻排布</td></tr>
+        <tr><td>S3</td><td>单选交互两种形态：主题用分段按钮、启动页用下拉</td><td>同类决策两种心智模型</td><td>三选项以下统一分段按钮，下拉只留给 4+ 选项</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ===== 一致性清单 ===== -->
+  <p class="sec-tag">03 · 横向一致性</p>
+  <h1 class="heading">横向一致性问题清单</h1>
+  <p class="paragraph">控件层已经收敛（AppButton/AppSwitch/AppSlider/AppComboBox + Theme token），
+  这是现状最好的部分；剩余问题集中在更细的粒度 —— 同一意图在不同位置用了不同尺寸或样式。</p>
+  <div class="table-wrap">
+    <div class="table-caption">细节一致性清单（7 项）</div>
+    <table class="table" data-caption="细节一致性清单">
+      <colgroup><col style="width:16%"><col style="width:28%"><col style="width:26%"><col style="width:30%"></colgroup>
+      <thead><tr><th>维度</th><th>现状</th><th>问题</th><th>建议 token</th></tr></thead>
+      <tbody>
+        <tr><td>状态点尺寸</td><td>10px（首页卡/类别页）、7px（分布图例/Toast）、5px（待处理警示）三种</td><td>同一「状态灯」语言三档不成体系</td><td>StatusDot：lg 10 / md 7 / sm 5，配语义色</td></tr>
+        <tr><td>圆角</td><td>6（面板）/ 3（行、tag）/ 9、11（角标胶囊）四档并存</td><td>胶囊两种半径、行内 3px 偏生硬</td><td>radius-lg 8 / radius-sm 4 / pill 999</td></tr>
+        <tr><td>进度条</td><td>队列 8px、分布 4px</td><td>同为「比例条」两种厚度，无主次语义</td><td>统一 6px；次级比例条 3px 且明示用途</td></tr>
+        <tr><td>说明块</td><td>「启用状态来源」用 bgInput+border，「未启用说明」用 bgInput+borderHi</td><td>同类信息块两种描边</td><td>统一 PanelNote 组件一种样式</td></tr>
+        <tr><td>状态卡告警态</td><td>队列 busy 时边框转强调色，状态卡异常时无自身表达（只靠横幅）</td><td>告警与对象之间的关联断了</td><td>状态卡异常时边框/状态名同步变 err 色</td></tr>
+        <tr><td>原生控件</td><td>ScrollBar / ToolTip / ItemDelegate 用 Fusion 默认皮肤</td><td>深色主题下滚动条是浅色系，观感割裂</td><td>自定义 AppScrollBar / AppToolTip 走 Theme</td></tr>
+        <tr><td>注释漂移</td><td>DrivePage 顶部注释写「留白用 spXL」，实际代码是 spL</td><td>文档性小问题，易误导后续改动</td><td>顺手修正（属 P1 顺带项）</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <aside class="callout" data-variant="warning">
+    <p>深浅双主题上线后新增一个检查点：<strong>任何新颜色都必须走 Theme token</strong>。
+    本轮已把告警横幅、开关轨道等写死的颜色收进调色板；后续同理，避免浅色主题出现「深色遗留」。</p>
+  </aside>
+
+  <!-- ===== 设计原则 ===== -->
+  <p class="sec-tag">04 · 设计原则</p>
+  <h1 class="heading">重构遵循的四条原则</h1>
+  <div class="card-grid" data-cols="2" data-layout="row">
+    <div class="card">
+      <h3>状态全局可见</h3>
+      <p>「同步状态 + 更新时刻 + 告警」是全局事实，必须有一个常驻位置（顶栏），不依赖用户停在哪个页面。</p>
+    </div>
+    <div class="card">
+      <h3>细节按需下沉</h3>
+      <p>入口页只回答「好不好」，明细页回答「是什么」；Tabs 把低频明细收起来，首屏留给高频判断。</p>
+    </div>
+    <div class="card">
+      <h3>token 先于布局</h3>
+      <p>先收敛圆角/状态点/行高/进度条/语义底色等 token 与基础组件，再动布局 —— 反过来做必然回归。</p>
+    </div>
+    <div class="card">
+      <h3>口径不碰</h3>
+      <p>数据语义（待处理排除仅云端、删除用回收站对应、追平判据）是核心资产，重构只改呈现，不动口径。</p>
+    </div>
+  </div>
+
+  <!-- ===== 重构方案 ===== -->
+  <p class="sec-tag">05 · 重构方案</p>
+  <h1 class="heading">重构方案</h1>
+
+  <h2 class="heading">6.1 全局框架：加回一个 40px 顶栏</h2>
+  <div class="wf">
+    <div class="wf-cap">方案 A · 新全局框架 — 顶栏承载全局状态，导航承载活动指示</div>
+    <div class="wf-row" data-layout="row">
+      <div class="wf-box deep" style="flex:0 0 150px">
+        ☰ iCloud 监控<br>· 首页<br>· 云盘 <span class="wf-dot"></span><br>· 相册 <span class="wf-dot ok"></span><br>· 密码 <span style="color:#5C6273">(灰化)</span><br>· 书签<br>────────<br>· 设置
+      </div>
+      <div class="wf-box ghost wf-fill">
+        <div class="wf-row" data-layout="row">
+          <div class="wf-box wf-fill"><strong>云盘</strong></div>
+          <div class="wf-box pill solid"><span class="wf-dot warn"></span>上传中 · 2 项</div>
+          <div class="wf-box pill">更新 10:32:05</div>
+          <div class="wf-box" style="flex:0 0 44px;text-align:center">⟳</div>
+        </div>
+        <div class="wf-row" data-layout="row">
+          <div class="wf-box wf-fill" style="height:170px;color:#5C6273">页面内容区（高度预算 −40px，各页重排）</div>
+        </div>
+        <div class="wf-row" data-layout="row">
+          <div class="wf-box pill" style="margin-left:auto">Toast（保留右下角）</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="wf-note">① 顶栏左侧页名与窗口标题同源；② 状态 chip = 状态点 + 状态名 + 关键计数，点击跳云盘页；③ 更新时刻与「刷新」入口随行；
+  ④ 导航项尾部活动点（该类有任务时亮起）；⑤ 未启用类别灰化显示，是否隐藏交给设置开关。告警横幅改为由 Main 层置顶注入，任一页都可见。</p>
+
+  <h2 class="heading">6.2 首页：从「控制台」回到「仪表盘」</h2>
+  <div class="wf">
+    <div class="wf-cap">方案 · 新首页 — 一行控制区 + 2×2 类别卡</div>
+    <div class="wf-row" data-layout="row">
+      <div class="wf-box wf-fill"><span class="wf-dot ok"></span>iCloud 运行中&nbsp;&nbsp;|&nbsp;&nbsp;v7.12.0.23&nbsp;&nbsp;|&nbsp;&nbsp;更新 10:32:05&nbsp;&nbsp;&nbsp;<span class="wf-box pill" style="display:inline-block;padding:1px 10px">⟳ 刷新</span>&nbsp;&nbsp;<span class="wf-box pill" style="display:inline-block;padding:1px 10px">⏻ 开/关</span></div>
+    </div>
+    <div class="wf-row" data-layout="row">
+      <div class="wf-box ghost wf-fill">
+        <span class="wf-dot ok"></span><strong>云盘</strong><br>
+        <span style="font-size:20px;font-weight:700;color:#5B3FD9">0</span> <span style="color:#5C6273">待处理 · 已追平</span><br>
+        <span style="color:#5C6273">队列空闲，回收站 11 项</span><br>
+        <span style="color:#5B3FD9">查看详情 ›</span>
+      </div>
+      <div class="wf-box ghost wf-fill">
+        <span class="wf-dot ok"></span><strong>相册</strong><br>
+        <span style="font-size:20px;font-weight:700;color:#5B3FD9">3,204</span> <span style="color:#5C6273">项资源</span><br>
+        <span style="color:#5C6273">图库/Asset/缩略图正常</span><br>
+        <span style="color:#5B3FD9">查看详情 ›</span>
+      </div>
+    </div>
+    <div class="wf-row" data-layout="row">
+      <div class="wf-box ghost wf-fill">
+        <span class="wf-dot" style="background:#5C6273"></span><strong>密码</strong> <span class="wf-box pill" style="display:inline-block;padding:1px 10px;border-style:dashed">未启用</span><br>
+        <span style="color:#5C6273">钥匙串为只读快照</span><br>
+        <span style="color:#5B3FD9">查看详情 ›</span>
+      </div>
+      <div class="wf-box ghost wf-fill">
+        <span class="wf-dot ok"></span><strong>书签</strong><br>
+        <span style="font-size:20px;font-weight:700;color:#5B3FD9">1,842</span> <span style="color:#5C6273">条同步记录</span><br>
+        <span style="color:#5C6273">客户端/服务端一致</span><br>
+        <span style="color:#5B3FD9">查看详情 ›</span>
+      </div>
+    </div>
+  </div>
+  <p class="wf-note">① 控制面板压缩为一行（状态点+版本+更新时刻+刷新+开关），进程名与游标移入云盘页状态 hero；
+  ② 每卡引入一个「核心数字」（需 Bridge 为各类别暴露，见 P5）；③ 「查看详情」是显式链接语义，不再只有整行可点；
+  ④ 未启用卡灰化 + 虚线角标，与侧边栏一致。教学文案移入卡片 hover Tooltip。</p>
+
+  <h2 class="heading">6.3 云盘页：状态 hero + Tabs 明细</h2>
+  <div class="wf">
+    <div class="wf-cap">方案 · 新云盘页 — 三段式，首屏即结论</div>
+    <div class="wf-row" data-layout="row">
+      <div class="wf-box solid wf-fill"><span class="wf-dot warn"></span><strong>上传中</strong>&nbsp;&nbsp;待上传 2 项 · 14.2 MB&nbsp;&nbsp;·&nbsp;&nbsp;游标 client=2522 / server=2525 未追平&nbsp;&nbsp;&nbsp;<span class="wf-box pill" style="display:inline-block;padding:1px 10px">打开目录</span></div>
+    </div>
+    <div class="wf-row" data-layout="row">
+      <div class="wf-box ghost wf-fill"><strong>上传</strong><br>2 / 14 · 14.2MB<br>[▓▓▓▓░░░░░]</div>
+      <div class="wf-box ghost wf-fill"><strong>下载</strong><br>0 / 0 · 空闲<br>[░░░░░░░░░]</div>
+      <div class="wf-box ghost wf-fill"><strong>删除</strong><br>无待删除<br>回收站 11 项</div>
+    </div>
+    <div class="wf-row" data-layout="row">
+      <div class="wf-box pill solid">待处理（0）</div>
+      <div class="wf-box pill">云端分布</div>
+      <div class="wf-box pill">回收站（11）</div>
+    </div>
+    <div class="wf-row" data-layout="row">
+      <div class="wf-box wf-fill" style="height:120px;color:#5C6273">Tab 内容区：统一 ListRow（行高 32、统一斑马纹）。空闲时显示空态「无待处理项，同步已追平」</div>
+    </div>
+  </div>
+  <p class="wf-note">① 状态名降至 20px，与游标、关键计数合并成一条 hero 行，操作按钮右对齐；
+  ② 三队列保留并排，沿用现有 QueuePanel（只换进度条/圆角 token）；
+  ③ 待处理 / 云端分布 / 回收站收进 Tabs —— 三个都是低频明细，互相平级，tab 上带计数徽标；
+  ④ 回收站的「云盘回收站 / 系统回收站」两个入口随 tab 保留。首屏高度预算：hero 56 + 队列 130 + tab 头 36 ≈ 一屏内给出全部结论。</p>
+
+  <h2 class="heading">6.4 类别页：表格化明细 + 状态并入标题</h2>
+  <div class="wf">
+    <div class="wf-cap">方案 · 新类别页（相册示例）</div>
+    <div class="wf-row" data-layout="row">
+      <div class="wf-box wf-fill"><span class="wf-dot ok"></span><strong>相册</strong>&nbsp;&nbsp;<span class="wf-box pill" style="display:inline-block;padding:1px 10px">自动检测：已启用</span>&nbsp;&nbsp;<span style="color:#5C6273;font-size:11px">来源：StartupTask State（设置页可改）</span></div>
+    </div>
+    <div class="wf-row" data-layout="row">
+      <div class="wf-box wf-fill">
+        <strong>明细</strong>（两列表：带表头与行分隔，右列等宽对齐）<br>
+        <span style="color:#5C6273">图库条目&nbsp;&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;3,204<br>Asset&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;1,120<br>缩略图&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;3,190<br>待同步&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;0</span>
+      </div>
+    </div>
+    <div class="wf-row" data-layout="row">
+      <div class="wf-box ghost wf-fill" style="border-style:dashed;color:#5C6273">空态示例（未启用时）：明细区半透明遮罩 + 「只读快照，数据可能不更新」</div>
+    </div>
+  </div>
+  <p class="wf-note">① 启用状态（生效值 + 来源）压成标题行内的一枚 chip 与一行小字，删除独立「来源」块；
+  ② 明细换成带表头的两列表，数字右对齐、等宽字体列统一；③ 未启用时明细加遮罩，预期管理交给视觉而非文案。</p>
+
+  <h2 class="heading">6.5 设置页：四个分组</h2>
+  <div class="wf">
+    <div class="wf-cap">方案 · 新设置页信息架构</div>
+    <div class="wf-row" data-layout="row">
+      <div class="wf-box ghost wf-fill"><strong>主题与外观</strong><br>界面主题（跟随系统/浅色/深色）</div>
+      <div class="wf-box ghost wf-fill"><strong>监控行为</strong><br>自启动 · 关窗行为 · 后台通知 · 刷新间隔 · 卡死阈值 · 系统通知测试</div>
+    </div>
+    <div class="wf-row" data-layout="row">
+      <div class="wf-box ghost wf-fill"><strong>数据与路径</strong><br>同步根目录 · 运行日志 · 历史与版本信息</div>
+      <div class="wf-box ghost wf-fill"><strong>导航与类别</strong><br>类别启用状态 · 侧边栏顺序 · 默认启动页</div>
+    </div>
+  </div>
+  <p class="wf-note">① 每组一个 h3 小节标题 + 组内现有行式布局不变，改动主要是重排与加标题；
+  ② 「导航与类别」把原来相隔 6 个区块的两块合并相邻；③ 单选统一：三选项用分段按钮（主题、启动页若保持 6 项则仍是下拉 —— 阈值为 4）；
+  ④ 仓库链接与版本信息并入「数据与路径」组的尾卡片。</p>
+
+  <h2 class="heading">6.6 设计 token 规范</h2>
+  <div class="table-wrap">
+    <div class="table-caption">Theme.qml 需增补的 token（P1 落地）</div>
+    <table class="table" data-caption="设计 token 规范">
+      <colgroup><col style="width:22%"><col style="width:26%"><col style="width:52%"></colgroup>
+      <thead><tr><th>token</th><th>取值</th><th>替换点（现状）</th></tr></thead>
+      <tbody>
+        <tr><td>radiusLg / radiusSm / pill</td><td>8 / 4 / 999</td><td>面板 6、行内 3、角标 9 与 11 四档全部归一</td></tr>
+        <tr><td>dotLg / dotMd / dotSm</td><td>10 / 7 / 5</td><td>首页卡 10、图例与 Toast 7、警示点 5，配 StatusDot 组件</td></tr>
+        <tr><td>rowH / rowHCompact</td><td>32 / 26</td><td>待处理 24、本地未提交 26、回收站 28、设置拖拽行 40 四种归二</td></tr>
+        <tr><td>barH / barHThin</td><td>6 / 3</td><td>队列进度 8、分布比例条 4 归一</td></tr>
+        <tr><td>okTint / warnTint / errTint / infoTint</td><td>语义色 12% 透明</td><td>告警横幅底色、未启用角标、tag 底 —— 取代硬编码底色</td></tr>
+        <tr><td>rowAlt</td><td>斑马纹专用底</td><td>待处理用 bgPanel 交替、回收站用 bgCard 交替两种策略归一</td></tr>
+        <tr><td>durHover / durColor</td><td>120 / 240 ms</td><td>各处 Behavior 时长 90/100/120/160/240 混用，归二档</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ===== 实施路线 ===== -->
+  <p class="sec-tag">06 · 实施路线</p>
+  <h1 class="heading">实施路线（五期，每期可独立交付）</h1>
+  <ol class="timeline">
+    <li>
+      <strong>P1 · token 与基础件收敛（约 1–2 天，风险低）</strong>
+      <p>Theme 增补上表 token；抽 StatusDot、ListRow、PanelNote 三个基础组件；替换各页调用；顺手修注释漂移。不动布局，随时可停。</p>
+    </li>
+    <li>
+      <strong>P2 · 顶栏 + 导航状态（约 1 天）</strong>
+      <p>40px 顶栏（页名 + 状态 chip + 更新时刻 + 刷新）、导航活动点、未启用灰化。注意各页内容高度预算 −40px，需重验窄窗（860×620）。</p>
+    </li>
+    <li>
+      <strong>P3 · 云盘页三段式 + Tabs（约 2–3 天）</strong>
+      <p>状态 hero、Tabs 收三个明细、统一 ListRow。风险集中在列表高度策略（历史上有绑定循环与手算高度两类坑），按「内容自撑 + 限高裁剪」原则实现。</p>
+    </li>
+    <li>
+      <strong>P4 · 设置页分组（约 1 天）</strong>
+      <p>四个小节标题 + 区块重排，合并「类别启用」与「侧边栏顺序」。纯 QML 改动，回归用离屏截图即可。</p>
+    </li>
+    <li>
+      <strong>P5 · 首页仪表盘（约 1–2 天，含少量 Bridge 改动）</strong>
+      <p>控制面板收一行、卡片 2×2 + 核心数字。需 Bridge 为各类别暴露一个核心数字属性（来自现有 payload，不需要新查询）。</p>
+    </li>
+  </ol>
+  <aside class="callout" data-variant="tip">
+    <p>每期完成后跑一次离屏截图回归（深浅两套主题 × 全部页面），退出码 0 作为通过判据 —— 这套钩子现成，成本几乎为零。</p>
+  </aside>
+
+  <!-- ===== 刻意保留 ===== -->
+  <p class="sec-tag">07 · 边界</p>
+  <h1 class="heading">刻意保留、不建议动的部分</h1>
+  <div class="doc-section">
+    <ul class="list">
+      <li><strong>数据口径与判定逻辑</strong>：待处理排除「仅云端」、删除队列用回收站对应、追平判据 —— 重构只改呈现。</li>
+      <li><strong>单色矢量图标体系</strong>（NavIcon 13 种图元）与唯一的彩色品牌图标：几何图元不存在「码点记错变方框」的失败模式。</li>
+      <li><strong>统一控件 AppButton / AppSwitch / AppSlider / AppComboBox</strong>：现状已收敛，只做 token 微调。</li>
+      <li><strong>系统通知通道</strong>（专属 STA 线程 + 固定 tag 去重 + 前台补弹）：告警可靠性的核心，UI 侧只消费。</li>
+      <li><strong>数据驱动的 CategoryPage</strong>：加类别零改动的结构优势保留。</li>
+      <li><strong>离屏截图自测钩子</strong>：每期回归的基础设施。</li>
+    </ul>
+  </div>
+
+  <div class="divider"><span class="line"></span><span class="diamond"></span><span class="line"></span></div>
+
+  <!-- ===== 尾页 ===== -->
+  <section class="title end_page">
+    <h1>确认后即可开工</h1>
+    <p>本方案未改动任何代码。建议从 P1（token 收敛）起步 —— 它不碰布局、随时可停，且是后续每一期的地基。</p>
+  </section>
+
+</body>
+</html>
