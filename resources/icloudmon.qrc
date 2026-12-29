@@ -19,6 +19,7 @@
         <file alias="qml/ListRow.qml">../ui/ListRow.qml</file>
         <file alias="qml/PanelNote.qml">../ui/PanelNote.qml</file>
         <file alias="qml/StatusCard.qml">../ui/StatusCard.qml</file>
+        <file alias="qml/PageHeader.qml">../ui/PageHeader.qml</file>
         <file alias="qml/QueuePanel.qml">../ui/QueuePanel.qml</file>
         <file alias="qml/PcsPanel.qml">../ui/PcsPanel.qml</file>
         <file alias="qml/AlertBanner.qml">../ui/AlertBanner.qml</file>

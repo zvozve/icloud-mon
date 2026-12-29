@@ -5,7 +5,7 @@
 //     待处理 24px / 本地未提交 26px / 回收站 28px / 设置拖拽行 40px
 //  斑马纹底色也各挑各的(bgPanel 交替 / bgCard 交替 / 全 bgCard)。
 //  这里收敛成: 行高 Theme.rowHCompact, 斑马纹 Theme.rowAlt,
-//  悬停统一 Theme.bgHover + Theme.durHover。
+//  悬停 Theme.rowHover。
 //
 //  用法:
 //      ListRow {
@@ -19,6 +19,11 @@
 //
 //  ★ interactive 为 false 时内部 MouseArea 关闭, 既不悬停也不吃点击
 //    (纯展示行用); 此时 hovered 恒为 false。
+//
+//  ★ 悬停为什么是整行平铺、不带圆角:
+//    之前是 radius 4 的圆角色块, 而列表行高只有 26px、行间也没有间距,
+//    相邻行紧贴时鼠标扫过去, 那块圆角底色看起来像"被刷了半截的色条"。
+//    列表本身是一块连续区域, 行悬停就该铺满整行。规则见 Theme 的悬停段。
 // ======================================================================
 import QtQuick 2.15
 
@@ -31,13 +36,14 @@ Rectangle {
     property bool interactive: true
     property int rowHeight: Theme.rowHCompact
     // 悬停状态对外暴露: ToolTip.visible: row.hovered
-    readonly property bool hovered: mouse.containsMouse
+    readonly property bool hovered: interactive && mouse.containsMouse
     signal clicked()
 
     implicitHeight: rowHeight
-    radius: Theme.radiusSm
-    color: interactive && mouse.containsMouse ? Theme.bgHover
-                                              : (alt ? Theme.rowAlt : "transparent")
+    // 整行平铺, 不做圆角色块(见文件头说明)
+    radius: 0
+    color: hovered ? Theme.rowHover
+                   : (alt ? Theme.rowAlt : "transparent")
     Behavior on color { ColorAnimation { duration: Theme.durHover } }
 
     // 内容槽: 调用处写的子项统一进这里

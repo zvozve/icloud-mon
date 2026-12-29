@@ -2,12 +2,12 @@
 //  Main.qml  -  主界面（仿 UWP NavigationView，6 个页面）
 //
 //  ┌──────────┬──────────────────────────────────────┐
-//  │ ☰ 标题   │  命令栏: 状态点/版本   iCloud 开关 …  │
+//  │ ☰ 标题   │  页名 · 状态 chip · 更新时刻  刷新   │ 40px 顶栏
 //  │ ──────── ├──────────────────────────────────────┤
-//  │ ⌗ 首页   │                                      │
-//  │ ☁ 云盘   │      页面内容（StackLayout 切页）      │
+//  │ ⌗ 首页   │  告警横幅(仅异常时, 跨页常驻)         │
+//  │ ☁ 云盘   ├──────────────────────────────────────┤
 //  │ ▣ 相册   │                                      │
-//  │ ⚿ 密码   │                                      │
+//  │ ⚿ 密码   │      页面内容（StackLayout 切页）      │
 //  │ ⊞ 书签   │                                      │
 //  │ ⚙ 设置   │                                      │
 //  └──────────┴──────────────────────────────────────┘
@@ -125,31 +125,27 @@ ApplicationWindow {
         }
     }
 
-    // 侧边栏实际显示的类别顺序 = navOrder 里**已启用**的那些。
-    // 需求: 在设置里把某类关掉后, 侧边栏与主页都要真正隐藏它(不是灰化)。
-    // 这里同时读 categories 和 navOrder, 两者任一变化都会重算;
-    // 类别状态尚未采样到(列表为空)时一律按"启用"处理, 避免启动瞬间空侧边栏。
-    readonly property var visibleOrder: {
+    // ── 侧边栏顺序 = 用户排序的全量类别(含未启用) ──
+    //
+    // P2 起未启用类别**灰化显示**, 不再从侧边栏消失:
+    //   消失时用户会以为"这个功能没有 / 被删掉了", 灰化 + 尾部"未启用"
+    //   角标才说明"有, 只是没开"; 要不要开由设置页的分类开关决定。
+    // 侧边栏因此不再做二次过滤, 直接跟 navOrder。
+    readonly property var navKeys: Bridge.navOrder
+
+    // 类别 key 是否启用。尚未采样到(categories 为空)时按启用处理,
+    // 避免启动瞬间侧边栏全灰。
+    function catEnabled(k) {
         var cats = Bridge.categories
-        var order = Bridge.navOrder
-        var out = []
-        for (var i = 0; i < order.length; ++i) {
-            var enabled = true
-            for (var j = 0; j < cats.length; ++j) {
-                if (cats[j].key === order[i]) { enabled = cats[j].enabled === true; break }
-            }
-            if (enabled) out.push(order[i])
-        }
-        return out
+        for (var i = 0; i < cats.length; ++i)
+            if (cats[i].key === k)
+                return cats[i].enabled === true
+        return true
     }
 
-    // 当前页被隐藏(用户刚把它关掉了)时退回首页, 否则会停在一个
-    // 侧边栏里已经没有入口的页面上。
-    onVisibleOrderChanged: {
-        if (currentKey !== "home" && currentKey !== "settings"
-            && visibleOrder.indexOf(currentKey) < 0)
-            currentKey = "home"
-    }
+    // 注: 原来这里有一条"当前页被隐藏就退回首页"的回退。P2 之后未启用
+    // 类别只是灰化、页面仍然打得开, 回退逻辑反而会把用户从正在看的页面
+    // 拽走, 所以随灰化一起删掉了。
 
     // 类别 key -> 图标种类
     function iconFor(k) {
@@ -313,6 +309,9 @@ ApplicationWindow {
                 // ── 首页(固定第一) ──
                 NavItem {
                     Layout.fillWidth: true
+                    // 左右 4px 留白: 悬停底是圆角块, 贴边会被切掉两个角
+                    Layout.leftMargin: 4
+                    Layout.rightMargin: 4
                     text: "首页"
                     icon: "home"
                     collapsed: !win.navExpanded
@@ -320,17 +319,25 @@ ApplicationWindow {
                     onActivated: win.currentKey = "home"
                 }
 
-                // ── 中间四类(顺序可调, 未启用的不显示) ──
+                // ── 中间四类(顺序可调, 未启用的灰化显示) ──
                 Repeater {
-                    model: win.visibleOrder
+                    model: win.navKeys
 
                     delegate: NavItem {
                         required property string modelData
                         Layout.fillWidth: true
+                        Layout.leftMargin: 4
+                        Layout.rightMargin: 4
                         text: Bridge.categoryName(modelData)
                         icon: win.iconFor(modelData)
                         collapsed: !win.navExpanded
                         selected: win.currentKey === modelData
+                        // 未启用类: 灰化 + 角标; 告警开关关掉后仍然能点进去看快照
+                        dimmed: !win.catEnabled(modelData)
+                        badgeText: dimmed ? "未启用" : ""
+                        // 活动点: 该类有任务在跑时亮。目前只有云盘有队列;
+                        // 其余类别没有"正在处理的项"这种概念, 恒为 false。
+                        activity: modelData === "drive" && Bridge.busy
                         onActivated: win.currentKey = modelData
                     }
                 }
@@ -348,6 +355,8 @@ ApplicationWindow {
 
                 NavItem {
                     Layout.fillWidth: true
+                    Layout.leftMargin: 4
+                    Layout.rightMargin: 4
                     text: "设置"
                     icon: "settings"
                     collapsed: !win.navExpanded
@@ -367,16 +376,41 @@ ApplicationWindow {
             Layout.fillHeight: true
             spacing: 0
 
-            // ★ 顶部固定栏已整块删除。
-            //   原来这里是 48px 高的深色固定栏, 内容: 状态圆点+状态名 /
-            //   iCloud 版本 / 启停开关 / 打开目录图标。全部搬走了:
-            //     - 同步状态 -> 云盘页 StatusCard(唯一权威位置)
-            //     - 启停开关 -> 首页(全局操作放入口页最自然)
-            //     - 打开目录 -> 云盘页 StatusCard 右侧(与游标/进程同上下文)
-            //     - 版本号  -> 首页 iCloud 控制区右侧
-            //   固定栏挂在每个页面上, 但这些内容大多只对某一页有意义
-            //   (同步状态/打开目录只对云盘页), 在书签页顶栏也摆一遍
-            //   就是噪音。删掉后内容区直接顶到窗口上沿, 更省垂直空间。
+            // ★ 顶栏(P2 加回)。与旧版被删掉的固定栏区别:
+            //   旧固定栏塞的是**只对某一页有意义**的东西(同步状态圆点/启停开关/
+            //   打开目录), 挂到每一页上就是噪音 —— 那是它被删的原因。
+            //   现在只放**全局通用**的信息: 页名 + 状态 chip + 更新时刻 + 刷新。
+            //   站在书签/密码/设置页时, 用户同样想知道"这数据是几秒前的"。
+            //   形态也不同: 40px 高、与页面同底色只靠 1px 线分隔, 不再是一整条
+            //   深色横带(那种横带会把内容区的视觉重心压下去)。
+            PageHeader {
+                Layout.fillWidth: true
+                pageName: win.pageTitle
+                onStateClicked: win.currentKey = "drive"
+            }
+
+            // ★ 告警横幅由 Main 层置顶注入。
+            //   原来只在首页有一份: 用户在书签页时系统真的出问题了却看不到任何提示。
+            //   告警是全局的, 切到任何页都该在内容第一行。
+            //   高度用 0 接到实现显隐 —— 不能让不可见的横幅继续占位。
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredHeight: visible ? alertBanner.implicitHeight + Theme.sp * 2 : 0
+                visible: Bridge.anomalous
+                clip: true
+                Behavior on Layout.preferredHeight {
+                    NumberAnimation { duration: Theme.durColor; easing.type: Easing.OutCubic }
+                }
+
+                AlertBanner {
+                    id: alertBanner
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.leftMargin: Theme.spL
+                    anchors.rightMargin: Theme.spL
+                }
+            }
 
             // ── 页面容器 ──
             // 子项顺序固定, 与侧边栏顺序无关(侧边栏顺序只影响导航显示)

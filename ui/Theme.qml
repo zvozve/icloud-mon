@@ -67,6 +67,7 @@ QtObject {
         readonly property color bgInput:   "#1a1d23"   // 输入框
         readonly property color switchOff: "#1a1d23"   // 开关未选中轨道
         readonly property color rowAlt:    "#252932"   // 列表斑马纹(行底)
+        readonly property color rowHover:  "#2a2f39"   // 列表行悬停(整行平铺)
 
         // 导航栏(比面板更深一层)
         readonly property color navBg:     "#1a1d23"
@@ -116,6 +117,7 @@ QtObject {
         readonly property color bgInput:   "#ffffff"   // 输入框
         readonly property color switchOff: "#c6cfda"   // 开关未选中轨道(白 knob 要能看见)
         readonly property color rowAlt:    "#f1f4f8"   // 列表斑马纹(行底)
+        readonly property color rowHover:  "#e9edf2"   // 列表行悬停(整行平铺)
 
         // 导航栏(比面板略深, 与深色主题的"更深一层"方向一致)
         readonly property color navBg:     "#e7ebf0"
@@ -163,6 +165,30 @@ QtObject {
     // 列表斑马纹行底。原来是各页自己挑 bgCard / bgPanel 交替, 同一界面
     // 四种斑马纹观感; 统一到这里一个 token。
     readonly property color rowAlt: palette.rowAlt
+
+    // ══════════════════════════════════════════════════════════════
+    //  悬停规则 —— 全程序只有这一套, 新加交互元素照此办理
+    //
+    //   踩过的坑(都在真实界面上被指出来过):
+    //     · 卡片悬停叠了一层 opacity 0.35 的 bgHover: 覆盖层 anchors.fill
+    //       会把卡片 1px 边框一起盖住, 悬停瞬间边缘"糊掉"; 而且浅色主题下
+    //       bgHover 比卡片底色**更暗**, 叠出来是整块发灰, 不是提亮。
+    //     · 导航项悬停以前是通栏直角色块, 周围全是圆角, 一眼就突兀。
+    //     · 列表行悬停是 4px 圆角色块, 26px 行高且行间无间距, 紧贴时像
+    //       被刷了半截的色条。
+    //
+    //   现行规则:
+    //     1) 容器/卡片: 底色升一档(bgPanel -> bgCard) + 边框转 info,
+    //        **不加覆盖层**; 底色升档天然满足"浅色变亮、深色变亮"。
+    //     2) 列表行: 整行平铺 rowHover, 圆角 0(列表本身是一块连续区域)。
+    //     3) 导航项: navHover + radius 圆角块, 左右留 4px 让圆角可见。
+    //     4) 按钮/开关/下拉: 用组件自己的 hovered 分支, 不在此列。
+    //     5) 时长一律 durHover, 不做两段以上动画。
+    // ══════════════════════════════════════════════════════════════
+    readonly property color rowHover: palette.rowHover
+
+    // 全局顶栏高度(P2)。与导航项 navItemH 同为 40, 两条横带高度对齐。
+    readonly property int headerH: 40
 
     // ── 边框 ──
     readonly property color border:    palette.border

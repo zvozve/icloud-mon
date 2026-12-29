@@ -88,14 +88,10 @@ Item {
             y: Theme.spL
             spacing: Theme.spL
 
-            Label {
-                text: "设置"
-                color: Theme.textHi
-                font.pixelSize: Theme.fsBig
-                font.bold: true
-            }
-
-            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
+            // ★ P2: 原这里有一个 20px 的"设置"大标题 + 一根分隔线。
+            //   页名已经在全局顶栏上, 同一屏写两遍"设置"只会让人觉得重复;
+            //   标题下方的分隔线本来是给这个标题收尾的, 一并去掉。
+            //   (P4 会给设置页加四组小节标题, 结构由那一步统一给。)
 
             // ══════════════════════════════════════════════════
             //  界面主题 (跟随系统 / 浅色 / 深色)

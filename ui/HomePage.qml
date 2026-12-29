@@ -139,24 +139,9 @@ Item {
                             font.pixelSize: Theme.fsSmall
                         }
 
-                        Label {
-                            // 采样时刻: **整个程序**的采样点(所有页面的数据
-                            // 都来自这一次), 属软件状态, 所以放首页。
-                            text: "更新 " + Bridge.timestamp
-                            color: Theme.textLo
-                            font.pixelSize: Theme.fsSmall
-                        }
-
-                        AppButton {
-                            kind: "ghost"
-                            minW: 60
-                            padH: 6
-                            text: "刷新"
-                            onClicked: Bridge.refreshNow()
-                            ToolTip.visible: hovered
-                            ToolTip.text: "立即刷新 (每 " + Bridge.refreshSec + " 秒自动)"
-                            ToolTip.delay: 500
-                        }
+                        // ★ 采样时刻与刷新按钮已上移到全局顶栏(P2)。
+                        //   这两项现在是每一页都有的, 留在这里只会在首页与
+                        //   顶栏重复两份, 白白占掉控制面板的横向空间。
                     }
 
                     // ── 第二行: 进程 + 游标(同一排, 用弹性空隙隔开) ──
@@ -242,14 +227,8 @@ Item {
             //   iCloudDrive.db, 但它描述的是"程序运行得怎么样", 而不是
             //   "云盘里有什么文件"。放在云盘页会让人误以为只有打开云盘页
             //   才能看到告警 —— 出问题时最该第一时间看到的地方反而是首页。
-            AlertBanner {
-                Layout.fillWidth: true
-                visible: Bridge.anomalous
-                Layout.preferredHeight: visible ? implicitHeight : 0
-                Behavior on Layout.preferredHeight {
-                    NumberAnimation { duration: Theme.durColor; easing.type: Easing.OutCubic }
-                }
-            }
+            // ★ 告警横幅已上移到 Main 层(顶栏下方), 任何页面都能看到。
+            //   它在这里时只在首页可见: 用户在书签页碰到卡死就只能靠猜。
 
             Repeater {
                 model: page.enabledCats
@@ -265,22 +244,20 @@ Item {
 
                     Layout.fillWidth: true
                     Layout.preferredHeight: 96
-                    color: Theme.bgPanel
+                    // 悬停规则(见 Theme 悬停段): 底色升一档 + 边框转 info,
+                    // **不叠半透明覆盖层**。bgPanel -> bgCard 在两种主题下都是变亮;
+                    // 而之前那层 35% bgHover 在浅色主题下是整卡发灰, 并且
+                    // anchors.fill 的覆盖层会把 1px 边框一起盖掉 —— 边缘瞬闯糊掉。
+                    color: cardArea.containsMouse ? Theme.bgCard : Theme.bgPanel
+                    Behavior on color { ColorAnimation { duration: Theme.durHover } }
                     radius: Theme.radius
                     border.width: 1
-                    border.color: isOn ? Theme.border : Theme.borderHi
+                    border.color: cardArea.containsMouse ? Theme.info
+                                                         : (isOn ? Theme.border : Theme.borderHi)
+                    Behavior on border.color { ColorAnimation { duration: Theme.durHover } }
                     // 未启用整体压暗, 和启用的一眼区分
                     opacity: isOn ? 1.0 : 0.55
                     Behavior on opacity { NumberAnimation { duration: Theme.durColor } }
-
-                    // 悬停提亮。放在内容之下, 否则会把文字也染上一层。
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: card.radius
-                        color: Theme.bgHover
-                        opacity: cardArea.containsMouse ? 0.35 : 0
-                        Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
-                    }
 
                     RowLayout {
                         anchors.fill: parent

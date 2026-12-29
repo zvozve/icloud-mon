@@ -98,11 +98,17 @@ Item {
                         dotColor: page.isOn ? Theme.ok : Theme.textLo
                         Layout.alignment: Qt.AlignVCenter
                     }
+                    // ★ P2: 页名交给全局顶栏后, 这里不再重复写"相册/密码/书签",
+                    //   改成该类的**摘要**(本地/云端条数等) —— 同一个信息只出现一次,
+                    //   而标题位又不会空掉。P3 会把这行重构成"标题 + 状态 chip"。
                     Label {
-                        text: page.cat ? page.cat.name : page.catKey
+                        text: page.cat ? page.cat.summary : ""
                         color: Theme.textHi
                         font.pixelSize: Theme.fsBig
                         font.bold: true
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        elide: Text.ElideRight
                     }
                     Rectangle {
                         visible: !page.isOn
@@ -134,13 +140,8 @@ Item {
             }
 
             // ── 摘要 ──
-            Label {
-                Layout.fillWidth: true
-                text: page.cat ? page.cat.summary : ""
-                color: Theme.textMid
-                font.pixelSize: Theme.fsBody
-                wrapMode: Text.WordWrap
-            }
+            // 摘要已经提到上面的标题容器里了, 这里不再重复一遍(同一行字
+            // 在一屏上出现两次, 只会让人觉得没加载完)。
 
             // ── 明细 ──
             Rectangle {
