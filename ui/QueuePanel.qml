@@ -62,7 +62,7 @@ Rectangle {
     // 借中介色做过渡。
     property color edgeColor: Theme.border
     border.color: busy ? accent : edgeColor
-    Behavior on edgeColor { ColorAnimation { duration: 240 } }
+    Behavior on edgeColor { ColorAnimation { duration: Theme.durColor } }
 
     ColumnLayout {
         id: contentCol
@@ -107,10 +107,11 @@ Rectangle {
 
         // ── 进度条 ──
         // noProgress(删除队列)时整条隐藏, 不占高度。
+        // P1: 高度/圆角走 token(原 8px → barH 6px)。
         Rectangle {
             Layout.fillWidth: true
-            height: 8
-            radius: 4
+            height: Theme.barH
+            radius: Theme.barH / 2
             color: Theme.bgInput
             visible: !root.noProgress
 
@@ -122,9 +123,9 @@ Rectangle {
                 opacity: root.busy ? 1.0 : 0.55
 
                 Behavior on width {
-                    NumberAnimation { duration: 320; easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: Theme.durColor; easing.type: Easing.OutCubic }
                 }
-                Behavior on opacity { NumberAnimation { duration: 240 } }
+                Behavior on opacity { NumberAnimation { duration: Theme.durColor } }
             }
         }
 
@@ -132,7 +133,7 @@ Rectangle {
         // 删除面板的下方内容会比另外两个高一截, 底边对不齐。
         Item {
             Layout.fillWidth: true
-            height: 8
+            height: Theme.barH
             visible: root.noProgress
         }
 

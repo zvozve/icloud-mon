@@ -60,7 +60,7 @@ Switch {
         // 禁用态半透明, 一眼看得出点不动
         opacity: control.enabled ? 1.0 : 0.45
 
-        Behavior on color { ColorAnimation { duration: 160 } }
+        Behavior on color { ColorAnimation { duration: Theme.durColor } }
 
         Rectangle {
             id: knob
@@ -72,7 +72,7 @@ Switch {
             // id 引用, 不存在取错对象的问题
             x: control.checked ? track.width - width - 3 : 3
             Behavior on x {
-                NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: Theme.durColor; easing.type: Easing.OutCubic }
             }
         }
     }

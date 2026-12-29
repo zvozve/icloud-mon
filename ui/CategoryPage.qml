@@ -93,10 +93,10 @@ Item {
                     anchors.margins: Theme.spL
                     spacing: Theme.sp
 
-                    Rectangle {
-                        width: 10; height: 10; radius: 5
+                    StatusDot {
+                        size: Theme.dotLg
+                        dotColor: page.isOn ? Theme.ok : Theme.textLo
                         Layout.alignment: Qt.AlignVCenter
-                        color: page.isOn ? Theme.ok : Theme.textLo
                     }
                     Label {
                         text: page.cat ? page.cat.name : page.catKey
@@ -108,7 +108,7 @@ Item {
                         visible: !page.isOn
                         Layout.alignment: Qt.AlignVCenter
                         width: 64; height: 22
-                        radius: 11
+                        radius: Theme.radiusPill
                         color: Theme.bgInput
                         border.color: Theme.borderHi
                         border.width: 1
@@ -123,26 +123,14 @@ Item {
                 }
             }
 
-            // 未启用时给一条醒目的说明, 免得以为是"没数据"
-            Rectangle {
+            // 未启用时给一条醒目的说明, 免得以为是"没数据"。
+            // P1: 改用统一说明块 PanelNote —— 原先这里写死 44 高(文字换行会压字),
+            //     描边还是 borderHi, 与「启用状态来源」块的 border 不一致。
+            PanelNote {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 44
                 visible: !page.isOn
-                color: Theme.bgInput
-                radius: Theme.radius
-                border.color: Theme.borderHi
-                border.width: 1
-
-                Label {
-                    anchors.fill: parent
-                    anchors.margins: Theme.sp
-                    verticalAlignment: Text.AlignVCenter
-                    text: "此类同步当前标记为未启用，下面的数据可能为空或不更新。"
-                          + "启用状态可在「设置」里修改。"
-                    color: Theme.textMid
-                    font.pixelSize: Theme.fsSmall
-                    wrapMode: Text.WordWrap
-                }
+                text: "此类同步当前标记为未启用，下面的数据可能为空或不更新。"
+                      + "启用状态可在「设置」里修改。"
             }
 
             // ── 摘要 ──
@@ -215,62 +203,36 @@ Item {
             }
 
             // ── 启用状态来源 ──
-            Rectangle {
+            // P1: 并入统一说明块 PanelNote —— 底色/描边/圆角与其它说明块一致,
+            //     高度由内容自撑。子项直接进 PanelNote 内部的 ColumnLayout,
+            //     所以照旧写 Layout.fillWidth。
+            PanelNote {
                 Layout.fillWidth: true
-                // ★ 这块内部有 wrapMode: WordWrap 的 Label(第 2、3 行), 高度随
-                //   文字换行数变化 —— 任何"行数 × 固定行高"的公式都算不准
-                //   (之前写 srcRows * 20 + 12 就因为漏算 spacing 而偏小)。
-                //   而且"启用状态来源"是固定标题, 另两行长度不定。
-                //
-                // 正确做法: 直接用内部 ColumnLayout 的 implicitHeight ——
-                //   它由**真实子项**算出(Label 自己知道换了几行), 永远准。
-                //   这里不会构成绑定循环: 前提是**父矩形不要设 height**,
-                //   高度由 Layout 按 preferredHeight 分配给子项即可。
-                //   (之前成环的写法是父矩形反过来取子项 implicitHeight:
-                //    Rectangle.preferredHeight ← srcCol.implicitHeight
-                //        ← srcCol.width ← Rectangle.width ← 同一矩形)
-                //   现在方向相反 —— 子项报告需求, 父不给它回压。
-                Layout.preferredHeight: srcCol.implicitHeight + Theme.sp * 2
-                color: Theme.bgInput
-                radius: Theme.radius
-                border.color: Theme.border
-                border.width: 1
 
-                ColumnLayout {
-                    id: srcCol
-                    // 同 detailCol: 只用父宽 + 垂直居中。
-                    // ★ 必须有垂直定位 —— 只写 horizontalCenter 时 y 默认 0,
-                    //   内容会压在上边框上(实测上边距仅 3px)。
-                    width: parent.width - Theme.sp * 2
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 4
-
-                    Label {
-                        text: "启用状态来源"
-                        color: Theme.textHi
-                        font.pixelSize: Theme.fsSmall
-                        font.bold: true
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: page.cat && page.cat.userSet === true
-                              ? "手动指定：" + (page.cat.enabled ? "已启用" : "未启用")
-                              : "自动检测：" + (page.cat && page.cat.autoOn
-                                                ? "判定为已启用" : "判定为未启用")
-                                + "（尚未手动指定）"
-                        color: Theme.textMid
-                        font.pixelSize: Theme.fsSmall
-                        wrapMode: Text.WordWrap
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: "自动检测依据：" + (page.cat ? page.cat.autoWhy : "—")
-                        color: Theme.textLo
-                        font.pixelSize: Theme.fsTiny
-                        font.family: "Consolas, monospace"
-                        wrapMode: Text.WordWrap
-                    }
+                Label {
+                    text: "启用状态来源"
+                    color: Theme.textHi
+                    font.pixelSize: Theme.fsSmall
+                    font.bold: true
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: page.cat && page.cat.userSet === true
+                          ? "手动指定：" + (page.cat.enabled ? "已启用" : "未启用")
+                          : "自动检测：" + (page.cat && page.cat.autoOn
+                                            ? "判定为已启用" : "判定为未启用")
+                            + "（尚未手动指定）"
+                    color: Theme.textMid
+                    font.pixelSize: Theme.fsSmall
+                    wrapMode: Text.WordWrap
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: "自动检测依据：" + (page.cat ? page.cat.autoWhy : "—")
+                    color: Theme.textLo
+                    font.pixelSize: Theme.fsTiny
+                    font.family: "Consolas, monospace"
+                    wrapMode: Text.WordWrap
                 }
             }
 

@@ -66,6 +66,7 @@ QtObject {
         readonly property color bgHover:   "#2e333e"   // 悬停
         readonly property color bgInput:   "#1a1d23"   // 输入框
         readonly property color switchOff: "#1a1d23"   // 开关未选中轨道
+        readonly property color rowAlt:    "#252932"   // 列表斑马纹(行底)
 
         // 导航栏(比面板更深一层)
         readonly property color navBg:     "#1a1d23"
@@ -114,6 +115,7 @@ QtObject {
         readonly property color bgHover:   "#e7ebf0"   // 悬停
         readonly property color bgInput:   "#ffffff"   // 输入框
         readonly property color switchOff: "#c6cfda"   // 开关未选中轨道(白 knob 要能看见)
+        readonly property color rowAlt:    "#f1f4f8"   // 列表斑马纹(行底)
 
         // 导航栏(比面板略深, 与深色主题的"更深一层"方向一致)
         readonly property color navBg:     "#e7ebf0"
@@ -158,6 +160,9 @@ QtObject {
     // 开关"未选中"轨道。不能直接用 bgInput: 浅色主题下 bgInput 是纯白,
     // 白色圆点落在白色轨道上等于看不见开关。
     readonly property color switchOff: palette.switchOff
+    // 列表斑马纹行底。原来是各页自己挑 bgCard / bgPanel 交替, 同一界面
+    // 四种斑马纹观感; 统一到这里一个 token。
+    readonly property color rowAlt: palette.rowAlt
 
     // ── 边框 ──
     readonly property color border:    palette.border
@@ -185,6 +190,14 @@ QtObject {
     // 浅色主题下会变成"白底红字配暗红块", 所以收进调色板。
     readonly property color alertBg:   palette.alertBg
     readonly property color alertText: palette.alertText
+
+    // ── 语义底色(12% 透明的同色底, 用于角标/tag/告警内的色块) ──
+    // 原来这些地方写 `color: Theme.err; opacity: 0.2` —— 透明度叠在
+    // 父项上会把文字也一起压暗。改用带 alpha 的**颜色**本身, 文字不受影响。
+    readonly property color okTint:   Qt.rgba(palette.ok.r,   palette.ok.g,   palette.ok.b,   0.12)
+    readonly property color warnTint: Qt.rgba(palette.warn.r, palette.warn.g, palette.warn.b, 0.12)
+    readonly property color errTint:  Qt.rgba(palette.err.r,  palette.err.g,  palette.err.b,  0.12)
+    readonly property color infoTint: Qt.rgba(palette.info.r, palette.info.g, palette.info.b, 0.12)
 
     // ── 状态色映射 ──
     function stateColor(name) {
@@ -230,7 +243,35 @@ QtObject {
     readonly property int spL:     16
     readonly property int spXL:    24
 
-    readonly property int radius:  6
+    // ── 圆角 ──
+    // 三档: 容器/面板/按钮 8, 行与 tag 4, 胶囊取足够大的值。
+    // 改造前是 6 / 3 / 9 / 11 四档并存, 胶囊还分两种半径。
+    readonly property int radius:     8
+    readonly property int radiusSm:   4
+    readonly property int radiusPill: 999
+
+    // ── 状态点 ──
+    // 三档: 页面主状态 10, 图例/Toast 7, 密集列表里的警示点 5。
+    // 改造前同名状态灯出现过 10 / 7 / 5 / 12 四种尺寸。
+    readonly property int dotLg: 10
+    readonly property int dotMd: 7
+    readonly property int dotSm: 5
+
+    // ── 列表行高 ──
+    // 两档: 常规列表 32, 密集明细 26。改造前 24 / 26 / 28 / 40 四种。
+    readonly property int rowH:        32
+    readonly property int rowHCompact: 26
+
+    // ── 比例条/进度条 ──
+    // 主进度条 6, 次级比例条 3。改造前是 8 / 4 两种且无主次语义。
+    readonly property int barH:     6
+    readonly property int barHThin: 3
+
+    // ── 动效时长 ──
+    // 两档: 悬停/淡入 120ms, 颜色/尺寸过渡 240ms。
+    // 改造前 90 / 100 / 120 / 160 / 240 / 320 混用。
+    readonly property int durHover: 120
+    readonly property int durColor: 240
 
     // ── 控件尺寸 ──
     // 按钮高度集中在这里。改造前 12 处按钮各自写死, 出现过 30 / 28 / 26 / 24

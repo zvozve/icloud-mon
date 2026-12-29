@@ -652,7 +652,7 @@ Item {
                 ListView {
                     id: orderList
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.max(1, Bridge.navOrder.length) * 40
+                    Layout.preferredHeight: Math.max(1, Bridge.navOrder.length) * Theme.rowH
                     clip: true
                     model: Bridge.navOrder
                     boundsBehavior: Flickable.StopAtBounds
@@ -668,7 +668,7 @@ Item {
                         required property string modelData
                         required property int index
                         width: orderList.width
-                        height: 40
+                        height: Theme.rowH
 
                         // 拖到目标位置时, 显示一条插入指示线
                         readonly property bool isDropTarget:
@@ -685,8 +685,8 @@ Item {
                         z: isDragging ? 10 : 0
                         opacity: isDragging ? 0.7 : 1.0
                         scale: isDragging ? 1.02 : 1.0
-                        Behavior on opacity { NumberAnimation { duration: 90 } }
-                        Behavior on scale { NumberAnimation { duration: 90 } }
+                        Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
+                        Behavior on scale { NumberAnimation { duration: Theme.durHover } }
 
                         contentItem: RowLayout {
                             spacing: 8
@@ -714,8 +714,8 @@ Item {
                         background: Rectangle {
                             color: orderList.dragIndex === orderRow.index
                                    ? Theme.bgHover : "transparent"
-                            radius: 3
-                            Behavior on color { ColorAnimation { duration: 100 } }
+                            radius: Theme.radiusSm
+                            Behavior on color { ColorAnimation { duration: Theme.durHover } }
                         }
 
                         // 插入指示线: 拖到本行位置时显示在顶部
@@ -839,7 +839,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: pathCol.implicitHeight + 12
                 color: Theme.bgInput
-                radius: 3
+                radius: Theme.radius
                 border.color: Theme.border
                 border.width: 1
 
@@ -897,10 +897,10 @@ Item {
                 //   表现为界面出现随机彩色线条(渲染撕裂)。这里断开依赖。
                 Layout.preferredHeight: 28
                 color: Theme.bgInput
-                radius: 3
+                radius: Theme.radius
                 border.color: repoMouse.containsMouse ? Theme.info : Theme.border
                 border.width: 1
-                Behavior on border.color { ColorAnimation { duration: 120 } }
+                Behavior on border.color { ColorAnimation { duration: Theme.durHover } }
 
                 Label {
                     id: repoTitle

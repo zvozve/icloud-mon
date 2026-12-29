@@ -89,6 +89,6 @@ Button {
         color: control._bg
         border.width: control._border === "transparent" ? 0 : 1
         border.color: control._border
-        Behavior on color { ColorAnimation { duration: 120 } }
+        Behavior on color { ColorAnimation { duration: Theme.durHover } }
     }
 }

@@ -14,6 +14,10 @@
         <file alias="qml/CategoryPage.qml">../ui/CategoryPage.qml</file>
         <file alias="qml/SettingsPage.qml">../ui/SettingsPage.qml</file>
         <!-- 复用组件 -->
+        <!-- P1 基础件: 状态点 / 列表行 / 说明块(三处细节 token 的落脚点) -->
+        <file alias="qml/StatusDot.qml">../ui/StatusDot.qml</file>
+        <file alias="qml/ListRow.qml">../ui/ListRow.qml</file>
+        <file alias="qml/PanelNote.qml">../ui/PanelNote.qml</file>
         <file alias="qml/StatusCard.qml">../ui/StatusCard.qml</file>
         <file alias="qml/QueuePanel.qml">../ui/QueuePanel.qml</file>
         <file alias="qml/PcsPanel.qml">../ui/PcsPanel.qml</file>

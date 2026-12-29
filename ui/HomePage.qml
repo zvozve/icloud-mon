@@ -247,7 +247,7 @@ Item {
                 visible: Bridge.anomalous
                 Layout.preferredHeight: visible ? implicitHeight : 0
                 Behavior on Layout.preferredHeight {
-                    NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: Theme.durColor; easing.type: Easing.OutCubic }
                 }
             }
 
@@ -271,7 +271,7 @@ Item {
                     border.color: isOn ? Theme.border : Theme.borderHi
                     // 未启用整体压暗, 和启用的一眼区分
                     opacity: isOn ? 1.0 : 0.55
-                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                    Behavior on opacity { NumberAnimation { duration: Theme.durColor } }
 
                     // 悬停提亮。放在内容之下, 否则会把文字也染上一层。
                     Rectangle {
@@ -279,7 +279,7 @@ Item {
                         radius: card.radius
                         color: Theme.bgHover
                         opacity: cardArea.containsMouse ? 0.35 : 0
-                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                        Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
                     }
 
                     RowLayout {
@@ -288,10 +288,10 @@ Item {
                         spacing: Theme.spL
 
                         // ── 启用状态灯 ──
-                        Rectangle {
-                            width: 10; height: 10; radius: 5
+                        StatusDot {
+                            size: Theme.dotLg
+                            dotColor: card.isOn ? Theme.ok : Theme.textLo
                             Layout.alignment: Qt.AlignVCenter
-                            color: card.isOn ? Theme.ok : Theme.textLo
                         }
 
                         ColumnLayout {
@@ -312,7 +312,7 @@ Item {
                                     visible: !card.isOn
                                     Layout.alignment: Qt.AlignVCenter
                                     width: 52; height: 18
-                                    radius: 9
+                                    radius: Theme.radiusPill
                                     color: Theme.bgInput
                                     border.color: Theme.borderHi
                                     border.width: 1

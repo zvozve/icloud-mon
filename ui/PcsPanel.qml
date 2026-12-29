@@ -96,9 +96,10 @@ Rectangle {
                         Layout.fillWidth: true
                         spacing: 6
 
-                        Rectangle {
-                            width: 7; height: 7; radius: 3.5
-                            color: root.colorFor(modelData.pcsState)
+                        // P1: 图例点统一走 StatusDot(dotMd)
+                        StatusDot {
+                            size: Theme.dotMd
+                            dotColor: root.colorFor(modelData.pcsState)
                         }
                         Label {
                             text: modelData.label
@@ -122,10 +123,11 @@ Rectangle {
                     }
 
                     // 相对比例条 (以最大项为 100%)
+                    // P1: 次级比例条高度统一 barHThin(3px)
                     Rectangle {
                         Layout.fillWidth: true
-                        height: 4
-                        radius: 2
+                        height: Theme.barHThin
+                        radius: Theme.barHThin / 2
                         color: Theme.bgInput
 
                         Rectangle {
@@ -136,7 +138,7 @@ Rectangle {
                             color: root.colorFor(modelData.pcsState)
                             opacity: 0.8
                             Behavior on width {
-                                NumberAnimation { duration: 320 }
+                                NumberAnimation { duration: Theme.durColor }
                             }
                         }
                     }

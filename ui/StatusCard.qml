@@ -51,10 +51,10 @@ Rectangle {
                 spacing: 8
                 Layout.minimumWidth: 0
 
-                Rectangle {
-                    width: 12; height: 12; radius: 6
-                    color: Theme.stateColor(Bridge.stateName)
-                    Behavior on color { ColorAnimation { duration: 300 } }
+                StatusDot {
+                    size: Theme.dotLg
+                    dotColor: Theme.stateColor(Bridge.stateName)
+                    Behavior on dotColor { ColorAnimation { duration: Theme.durColor } }
                 }
                 Label {
                     text: Bridge.stateName

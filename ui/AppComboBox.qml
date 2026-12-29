@@ -49,7 +49,7 @@ ComboBox {
                                                     : Theme.bgInput
         border.color: control.hovered ? Theme.info : Theme.borderHi
         border.width: 1
-        Behavior on color { ColorAnimation { duration: 120 } }
+        Behavior on color { ColorAnimation { duration: Theme.durHover } }
     }
 
     // 下拉列表里每一项。

@@ -231,7 +231,7 @@ ApplicationWindow {
             Layout.preferredWidth: win.navExpanded ? Theme.navW : Theme.navWMin
             color: Theme.navBg
             Behavior on Layout.preferredWidth {
-                NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: Theme.durColor; easing.type: Easing.OutCubic }
             }
 
             Rectangle {
@@ -293,7 +293,7 @@ ApplicationWindow {
                         // 折叠态整个导航只有 52px 宽, 放不下图标, 淡出
                         opacity: win.navExpanded ? 1 : 0
                         visible: opacity > 0
-                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                        Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
                     }
 
                     Label {
@@ -306,7 +306,7 @@ ApplicationWindow {
                         font.bold: true
                         opacity: win.navExpanded ? 1 : 0
                         visible: opacity > 0
-                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                        Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
                     }
                 }
 
@@ -433,10 +433,10 @@ ApplicationWindow {
         border.width: 1
         z: 200
 
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Behavior on opacity { NumberAnimation { duration: Theme.durColor } }
         Behavior on width {
             enabled: win.toastText.length > 0
-            NumberAnimation { duration: 180 }
+            NumberAnimation { duration: Theme.durColor }
         }
 
         RowLayout {
@@ -456,11 +456,11 @@ ApplicationWindow {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
 
-            Rectangle {
-                width: 7; height: 7; radius: 3.5
-                color: toastKind === "error" ? Theme.err
-                     : toastKind === "warn"  ? Theme.warn
-                     : toastKind === "ok"    ? Theme.ok : Theme.info
+            StatusDot {
+                size: Theme.dotMd
+                dotColor: toastKind === "error" ? Theme.err
+                         : toastKind === "warn"  ? Theme.warn
+                         : toastKind === "ok"    ? Theme.ok : Theme.info
                 Layout.alignment: Qt.AlignTop
                 Layout.topMargin: 5
             }

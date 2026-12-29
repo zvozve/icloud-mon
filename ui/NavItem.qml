@@ -19,7 +19,7 @@ Rectangle {
     height: Theme.navItemH
     color: selected ? Theme.navActive
                     : (hover.containsMouse ? Theme.navHover : "transparent")
-    Behavior on color { ColorAnimation { duration: 120 } }
+    Behavior on color { ColorAnimation { duration: Theme.durHover } }
 
     // ── 选中指示条 ──
     Rectangle {
@@ -48,7 +48,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         x: item.collapsed ? (item.width - width) / 2 : 16
         Behavior on x {
-            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Theme.durColor; easing.type: Easing.OutCubic }
         }
     }
 
@@ -63,7 +63,7 @@ Rectangle {
         font.bold: item.selected
         opacity: item.collapsed ? 0 : 1
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 120 } }
+        Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
     }
 
     MouseArea {

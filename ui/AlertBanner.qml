@@ -24,9 +24,10 @@ Rectangle {
         Rectangle {
             Layout.preferredWidth: 22
             Layout.preferredHeight: 22
-            radius: 11
-            color: Theme.err
-            opacity: 0.18
+            // P1: 原来是"err 色 + opacity 0.18" —— 透明度会把里面那个 ! 也压暗;
+            //     改用带 12% alpha 的语义底色 token, 文字保持原色。
+            radius: Theme.radiusPill
+            color: Theme.errTint
 
             Text {
                 anchors.centerIn: parent
@@ -70,9 +71,8 @@ Rectangle {
                         required property string modelData
                         height: 18
                         width: tagText.implicitWidth + 10
-                        radius: 3
-                        color: Theme.err
-                        opacity: 0.2
+                        radius: Theme.radiusPill
+                        color: Theme.errTint
                         Text {
                             id: tagText
                             anchors.centerIn: parent

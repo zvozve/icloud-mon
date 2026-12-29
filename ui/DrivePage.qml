@@ -41,10 +41,9 @@ Item {
             id: col
             width: body.width - Theme.spL * 2
             x: Theme.spL
-            // 顶部留白用 spXL(24)。原来用 spL(16), 在纯文字页面上方
-            // 显得很挤 —— 标题几乎贴着顶栏底边(书签/密码/相册页都有这感,
-            // 因为这三页顶部是 Label 而非带边框的面板, 没有边框做视觉分隔,
-            // 16px 看着就像没留白)。24px 才有明确的"内容从下方开始"的感觉。
+            // 顶部留白用 spL(16)。本页第一个元素是**带边框的面板**(状态卡),
+            // 边框本身就是视觉分隔, 16px 足够; 纯文字开场的那几页(书签/密码/相册)
+            // 另有标题面板兜底, 不靠加大留白解决。
             y: Theme.spL
             // 模块之间的间距用 spL(16) 而不是 sp(8)。这些面板都有边框,
             // 8px 间距时相邻两个边框几乎贴在一起, 视觉上分不清是两个模块,
@@ -146,29 +145,14 @@ Item {
             }
 
             // ── 待处理项明细 ──
+            // P1: 高度改成"内容自撑"，不再手算公式。
+            // 原来按"表头 + 行数 × 行高 + 空态"估算 `Layout.preferredHeight`，
+            // 字号/行高/间距一变就偏小，底部空态文字被挤出面板（实测踩过）。
+            // 现在: 内部列表自己给出固定高度(需要滚动), 面板高度 = 内部
+            // ColumnLayout 的 implicitHeight + 上下边距（与 QueuePanel 同策略）。
             Rectangle {
                 Layout.fillWidth: true
-                // ★ 原来写死 360。实测绝大多数时候里面只有 0~2 条
-                //   (正常同步状态就是 0 条), 却恒占 360px —— 页面因此要滚
-                //   很久才看到下面的回收站, 而中间是一大片空白。
-                //
-                //   这里**必须**手算: 内部云端列表是 ListView + fillHeight,
-                //   需要一个确定高度才能滚动, 不能像 QueuePanel 那样让
-                //   Layout 自撑。所以公式各项要留足余量 —— 上一版按
-                //   "表头20 + 行26 + 空态30" 估算偏小, 实测底部"无待处理项"
-                //   空态文字被挤出面板、与下一个模块贴到一起(重叠)。
-                //   现在每行按 28 算、空态区按 34 算, 并把下限提到 124。
-                readonly property int localRows: Math.min(6, Bridge.localPendings.count)
-                readonly property int cloudRows: Math.min(8, Bridge.pendingItems.count)
-                readonly property bool showEmpty: Bridge.pendingRealCount === 0
-                                                 && Bridge.localPendings.count === 0
-                Layout.preferredHeight: Math.max(124, Math.min(340,
-                                     Theme.sp * 2
-                                     + 24 + 8
-                                     + localRows * 28
-                                     + (localRows > 0 && cloudRows > 0 ? 8 : 0)
-                                     + cloudRows * 28
-                                     + (showEmpty ? 34 : 8)))
+                implicitHeight: pendingCol.implicitHeight + Theme.sp * 2
                 color: Theme.bgPanel
                 radius: Theme.radius
                 border.color: Theme.border
@@ -178,6 +162,7 @@ Item {
                 clip: true
 
                 ColumnLayout {
+                    id: pendingCol
                     anchors.fill: parent
                     anchors.margins: Theme.sp
                     spacing: 6
@@ -217,18 +202,18 @@ Item {
                     Repeater {
                         model: Bridge.localPendings
 
-                        delegate: Rectangle {
+                        // P1: 行样式收敛到 ListRow(行高/斑马纹/悬停/点击统一)
+                        delegate: ListRow {
+                            id: lpRow
                             required property string name
                             required property string stateText
                             required property string path
-                            id: lpRow
                             // 这个 delegate 属于 Repeater, 不是 ListView;
                             // 父级是 ColumnLayout, 宽度交给 Layout 管理。
                             Layout.fillWidth: true
-                            height: 26
-                            color: lpMouse.containsMouse ? Theme.bgHover
-                                                         : Theme.bgCard
-                            radius: 3
+                            // 本地未提交项整行带底色, 与云端待处理的斑马纹区分
+                            alt: true
+                            onClicked: Bridge.openItemLocation(lpRow.path)
 
                             RowLayout {
                                 anchors.fill: parent
@@ -236,9 +221,9 @@ Item {
                                 anchors.rightMargin: 6
                                 spacing: 6
 
-                                Rectangle {
-                                    width: 5; height: 5; radius: 2.5
-                                    color: Theme.warn
+                                StatusDot {
+                                    size: Theme.dotSm
+                                    dotColor: Theme.warn
                                 }
                                 Label {
                                     text: lpRow.name
@@ -255,16 +240,8 @@ Item {
                             }
 
                             // 点整行在资源管理器里定位到该文件
-                            MouseArea {
-                                id: lpMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: Bridge.openItemLocation(lpRow.path)
-                            }
-
-                            // HoverHandler 的属性是 hovered, 没有 containsMouse
-                            ToolTip.visible: lpMouse.containsMouse
+                            // (ListRow 已经把悬停/点击收进组件, 这里只挂提示)
+                            ToolTip.visible: hovered
                             ToolTip.text: lpRow.path !== ""
                                           ? (lpRow.name + "\n" + lpRow.path
                                              + "\n(点击定位)")
@@ -298,13 +275,14 @@ Item {
                         //   面板剩余空间, 空态提示就被顶到面板最下沿, 中间
                         //   空出一大片。改成按内容取高(最多 8 行, 超出则内部
                         //   滚动), 列表短就短 —— 空态提示紧跟在列表下方。
-                        Layout.preferredHeight: Math.min(8, Math.max(1, Bridge.pendingItems.count)) * 26
+                        Layout.preferredHeight: Math.min(8, Math.max(1, Bridge.pendingItems.count)) * Theme.rowHCompact
                         clip: true
                         model: Bridge.pendingItems
-                        spacing: 2
+                        spacing: 0 /* 行高已含在 rowHCompact 里, 行间不再另加间距 */
                         ScrollBar.vertical: ScrollBar {}
 
-                        delegate: Rectangle {
+                        // P1: 行样式收敛到 ListRow(行高 26、斑马纹 rowAlt、悬停统一)
+                        delegate: ListRow {
                             required property string name
                             required property string sizeText
                             required property bool isDir
@@ -315,11 +293,12 @@ Item {
                             required property int index
                             id: piRow
                             width: ListView.view.width
-                            height: 24
-                            color: piMouse.containsMouse ? Theme.bgHover
-                                : (index % 2 === 0 ? "transparent" : Theme.bgPanel)
+                            alt: index % 2 === 1
                             // 孤立记录(文件已删)整体压暗: 它不是真在排队
                             opacity: piRow.missing ? 0.55 : 1.0
+                            // 点整行定位。该项可能还没落到本地, Bridge 会降级
+                            // 打开最近的上级目录并提示。
+                            onClicked: Bridge.openItemLocation(piRow.path)
 
                             RowLayout {
                                 anchors.fill: parent
@@ -357,17 +336,7 @@ Item {
                                 }
                             }
 
-                            // 点整行定位。该项可能还没落到本地, Bridge 会降级
-                            // 打开最近的上级目录并提示。
-                            MouseArea {
-                                id: piMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: Bridge.openItemLocation(piRow.path)
-                            }
-
-                            ToolTip.visible: piMouse.containsMouse
+                            ToolTip.visible: hovered
                             ToolTip.text: piRow.missing
                                           ? (piRow.name
                                              + "\n文件已删除, iCloud 状态未清理干净"
@@ -402,16 +371,10 @@ Item {
             }
 
             // ── 回收站(删除队列的另一面) ──
+            // P1: 同待处理面板, 高度改"内容自撑", 不再手算公式。
             Rectangle {
                 Layout.fillWidth: true
-                // 同待处理项: 原来写死 240, 空回收站时白占一整块。
-                // 这里也必须手算(内部 ListView 需要确定高度才能滚),
-                // 各项留足余量, 下限 108 保证"回收站为空"完整显示。
-                readonly property int rows: Math.min(8, Bridge.trashItems.count)
-                Layout.preferredHeight: Math.max(108, Math.min(300,
-                                     Theme.sp * 2 + 24 + 8
-                                     + rows * 28
-                                     + (rows > 0 ? 8 : 34)))
+                implicitHeight: trashCol.implicitHeight + Theme.sp * 2
                 color: Theme.bgPanel
                 radius: Theme.radius
                 border.color: Theme.border
@@ -419,6 +382,7 @@ Item {
                 clip: true
 
                 ColumnLayout {
+                    id: trashCol
                     anchors.fill: parent
                     anchors.margins: Theme.sp
                     spacing: 6
@@ -475,21 +439,24 @@ Item {
                         // 同云端待处理列表: 不 fillHeight, 按内容取高
                         // (最多 8 行, 超出内部滚动)。fillHeight 会把列表
                         // 拉到填满面板, 空态提示被顶到最下沿、中间空一大片。
-                        Layout.preferredHeight: Math.min(8, Math.max(1, Bridge.trashItems.count)) * 26
+                        Layout.preferredHeight: Math.min(8, Math.max(1, Bridge.trashItems.count)) * Theme.rowHCompact
                         clip: true
                         model: Bridge.trashItems
-                        spacing: 2
+                        spacing: 0 /* 同上 */
                         ScrollBar.vertical: ScrollBar {}
 
-                        delegate: Rectangle {
+                        // P1: 行样式收敛到 ListRow(与待处理列表一致的行高/斑马纹)
+                        delegate: ListRow {
                             required property string name
                             required property string restorePath
                             required property int index
                             id: trRow
                             width: ListView.view.width
-                            height: 28
-                            color: trMouse.containsMouse ? Theme.bgHover
-                                : (index % 2 === 0 ? "transparent" : Theme.bgCard)
+                            alt: index % 2 === 1
+                            // 点整行打开该文件删除前所在的目录。
+                            // 用 openTrashLocation 而不是 openItemLocation: 回收站项的文件
+                            // 已被删除, 原路径下没有它, 定位不到文件本身, 打开原目录才有意义。
+                            onClicked: Bridge.openTrashLocation(trRow.restorePath)
 
                             RowLayout {
                                 anchors.fill: parent
@@ -515,18 +482,7 @@ Item {
                                 }
                             }
 
-                            // 点整行打开该文件删除前所在的目录。
-    // 用 openTrashLocation 而不是 openItemLocation: 回收站项的文件已经
-    // 被删除, 原路径下没有它, 定位不到文件本身, 打开原目录才有意义。
-                            MouseArea {
-                                id: trMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: Bridge.openTrashLocation(trRow.restorePath)
-                            }
-
-                            ToolTip.visible: trMouse.containsMouse
+                            ToolTip.visible: hovered
                             ToolTip.text: "原名: " + trRow.name
                                           + "\n原路径: " + trRow.restorePath
                                           + "\n(已删除, 点击打开原所在目录)"
