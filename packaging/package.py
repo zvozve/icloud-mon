@@ -191,14 +191,54 @@ def stage_sidecar(exe_dir: Path) -> None:
 
 
 # ── 部署 Qt 运行时 ───────────────────────────────────────────────────
+#
+#  ★ 只部署"真正用得上"的部分。windeployqt 默认会把 Qt 安装目录里的一堆
+#    可选组件一并拷过来, 单文件版体积直接翻倍(1.0.8 实测 48.9 -> 86.2 MB)。
+#    三个开关各自的理由:
+#      --no-system-d3d-compiler  dxcompiler.dll + dxil.dll 是 D3D12 后端的
+#                                HLSL 编译器; 本程序用默认的 D3D11 后端, 用不到
+#      --no-opengl-sw            opengl32sw.dll 是 Mesa 软件 OpenGL, 只有显卡
+#                                驱动全废的环境才回退到它; 正常显卡/虚拟机走
+#                                D3D11, 不需要(代价见 readme 排错表)
+#      --skip-plugin-types qmltooling
+#                                QML 调试器插件, 只有 qmlscene/调试器会用
+#    --compiler-runtime 必须保留: 它带来的 vcruntime140*.dll 是"没装 VC++
+#    运行时的机器也能双击运行"的前提, 不能为了小体积关掉。
+STALE_FILES = ("vc_redist.x64.exe", "opengl32sw.dll",      # 部署开关管不到
+               "dxcompiler.dll", "dxil.dll")                # 已存在的旧文件
+STALE_DIRS = ("qmltooling",)
+
+
+def prune_stale(exe_dir: Path) -> None:
+    """删掉 windeployqt **不该带**的东西。
+
+    windeployqt 只负责"拷进来", 不负责"删掉不要的": 上面几个开关只影响它这次
+    拷贝的行为, 上一次部署已躺在 build/Release 里的 dxcompiler/opengl32sw 不会
+    被清掉; 不显式删, 用 --skip-build 重打包时 gen_evb 又会把它们收进 exe。
+    """
+    for name in STALE_FILES:
+        p = exe_dir / name
+        if p.exists():
+            p.unlink()
+            log(f"清理非必需部署项: {name}")
+    for name in STALE_DIRS:
+        d = exe_dir / name
+        if d.exists():
+            shutil.rmtree(d)
+            log(f"清理非必需部署目录: {name}/")
+
+
 def deploy_qt(qt: str, exe: Path, config: str) -> None:
     windeployqt = Path(qt) / "bin" / "windeployqt.exe"
     if not windeployqt.exists():
         fail(f"找不到 windeployqt: {windeployqt}")
     r = run([windeployqt, "--release", "--no-translations",
+             "--no-system-d3d-compiler", "--no-opengl-sw",
+             "--skip-plugin-types", "qmltooling",
              f"--qmldir={ROOT / 'ui'}", str(exe)])
     if r.returncode != 0:
         fail("windeployqt 失败")
+    prune_stale(exe.parent)
 
 
 # ── 打进单文件 exe ───────────────────────────────────────────────────

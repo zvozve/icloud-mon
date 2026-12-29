@@ -127,6 +127,16 @@ def main():
 
     # 固定排除: 输入 exe 本身(它是基 exe)、日志目录、pdb 调试符号
     excludes = {"log", "iCloudMon.exe", "iCloudMon.pdb", ".wtest"}
+    # 非必需大件(合计约 71 MB 原始体积, 压完差一倍):
+    #   vc_redist.x64.exe  是 VC++ 运行时的**安装程序**, 绿色单文件版里没人会去
+    #                      执行它; 真正的 vcruntime140*.dll 由 windeployqt 另拷
+    #   dxcompiler/dxil    D3D12 的 HLSL 编译器, 本程序走 D3D11
+    #   opengl32sw.dll     Mesa 软件 OpenGL 回退, 正常显卡环境用不到
+    #   qmltooling/        QML 调试器插件, release 不需要
+    # 双保险: package.py 的 prune_stale 会先清掉它们, 这里再兜一层 —— 防止手工
+    # 或 --skip-build 时 build/Release 里有残留又被无差别收进包。
+    excludes |= {"vc_redist.x64.exe", "opengl32sw.dll", "dxcompiler.dll",
+                 "dxil.dll", "qmltooling"}
     excludes |= extra_excludes
 
     if not os.path.isdir(deploy_dir):

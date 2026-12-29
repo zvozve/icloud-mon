@@ -82,14 +82,25 @@ REM NOTE: use the windeployqt from the SAME kit as the build (Qt6 here).
 REM       Mixing kits drops Qt5 DLLs next to a Qt6 exe and the app dies
 REM       at startup with "Cannot mix incompatible Qt libraries".
 "%QTDIR%\bin\windeployqt.exe" --release --no-translations ^
+        --no-system-d3d-compiler --no-opengl-sw ^
+        --skip-plugin-types qmltooling ^
         --qmldir=ui %BUILDDIR%\Release\%TARGET%
 if errorlevel 1 (
     echo [WARN] windeployqt returned %errorlevel%, exe may miss some DLLs.
 )
+REM windeployqt only copies files in; it never removes leftovers from an
+REM earlier deploy. Those four are pure dead weight in a single-file build
+REM (~71 MB raw, ~37 MB packed: 48.9 -> 86.2 MB without this step).
+REM packaging/package.py does the same thing in prune_stale().
+for %%F in (vc_redist.x64.exe opengl32sw.dll dxcompiler.dll dxil.dll) do @if exist "%BUILDDIR%\Release\%%F" del /q "%BUILDDIR%\Release\%%F"
+if exist "%BUILDDIR%\Release\qmltooling" rmdir /s /q "%BUILDDIR%\Release\qmltooling"
 echo.
 
+REM NOTE: never put a bare ">" inside an echo -- cmd treats it as a redirect
+REM and would overwrite the file on the right (this line once wrote 14 bytes
+REM of "BUILD OK" into build\Release\iCloudMon.exe, corrupting the exe).
 echo ============================================================
-echo  BUILD OK  ->  %BUILDDIR%\Release\%TARGET%
+echo  BUILD OK  -^>  %BUILDDIR%\Release\%TARGET%
 echo  Run it with:  %BUILDDIR%\Release\%TARGET%
 echo ============================================================
 
