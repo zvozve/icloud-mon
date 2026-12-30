@@ -60,6 +60,18 @@ Item {
         return k
     }
 
+    // ── P4 小节标题 ──
+    // 四组: 主题与外观 / 监控行为 / 数据与路径 / 导航与类别(方案 6.5)。
+    // inline component, 组内行式布局不变, 只加标题。
+    component SectionLabel: Label {
+        property string title: ""
+        text: title
+        color: Theme.textHi
+        font.pixelSize: Theme.fsTitle
+        font.bold: true
+        Layout.topMargin: 2
+    }
+
     Flickable {
         id: body
         anchors.fill: parent
@@ -91,7 +103,9 @@ Item {
             // ★ P2: 原这里有一个 20px 的"设置"大标题 + 一根分隔线。
             //   页名已经在全局顶栏上, 同一屏写两遍"设置"只会让人觉得重复;
             //   标题下方的分隔线本来是给这个标题收尾的, 一并去掉。
-            //   (P4 会给设置页加四组小节标题, 结构由那一步统一给。)
+            //   (P2 已删页名大标题; P4 起四组小节标题由 SectionLabel 给出。)
+
+            SectionLabel { title: "主题与外观" }
 
             // ══════════════════════════════════════════════════
             //  界面主题 (跟随系统 / 浅色 / 深色)
@@ -152,6 +166,8 @@ Item {
             }
 
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
+
+            SectionLabel { title: "监控行为" }
 
             // ══════════════════════════════════════════════════
             //  开机自启动
@@ -379,6 +395,59 @@ Item {
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
 
             // ══════════════════════════════════════════════════
+            //  系统通知（Windows 通知中心；窗口在前台时同步弹窗口内提醒）
+            //  P4: 归入「监控行为」组 —— 它是告警送达行为的开关与自检。
+            // ══════════════════════════════════════════════════
+            RowLayout {
+                Layout.fillWidth: true
+
+                ColumnLayout {
+                    spacing: 1
+                    Layout.fillWidth: true
+                    Label {
+                        text: "系统通知"
+                        color: Theme.textHi
+                        font.pixelSize: Theme.fsBody
+                        font.bold: true
+                    }
+                    Label {
+                        text: "iCloud 卡死时发一条 Windows 系统通知（进通知中心，"
+                              + "窗口最小化或隐藏也能收到）；窗口正好在前台时，"
+                              + "同时再弹一条窗口内提醒"
+                        color: Theme.textLo
+                        font.pixelSize: Theme.fsSmall
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                    // 系统通知被用户在 Windows 设置里关掉时必须说出来 ——
+                    // 否则告警会"看起来发了、实际没人看见"。
+                    Label {
+                        visible: !Bridge.systemNotifyAvailable
+                        text: "⚠ 系统通知当前不可用（可能被 Windows 设置或"
+                              + "专注助手拦下）；告警将只弹窗口内提醒"
+                        color: Theme.warn
+                        font.pixelSize: Theme.fsSmall
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
+
+                AppButton {
+                    id: testNotifyBtn
+                    kind: "ghost"
+                    text: "测试系统通知"
+                    onClicked: Bridge.testSystemNotification()
+                    ToolTip.visible: hovered
+                    ToolTip.text: "立即发一条 Windows 系统通知；窗口在前台时同时弹窗口内提醒"
+                    ToolTip.delay: 600
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
+
+            SectionLabel { title: "数据与路径" }
+
+            // ══════════════════════════════════════════════════
             //  同步根目录
             // ══════════════════════════════════════════════════
             RowLayout {
@@ -478,54 +547,114 @@ Item {
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
 
             // ══════════════════════════════════════════════════
-            //  系统通知（Windows 通知中心；窗口在前台时同步弹窗口内提醒）
+            //  路径信息 (只读)
             // ══════════════════════════════════════════════════
-            RowLayout {
+            Rectangle {
                 Layout.fillWidth: true
+                Layout.preferredHeight: pathCol.implicitHeight + 12
+                color: Theme.bgInput
+                radius: Theme.radius
+                border.color: Theme.border
+                border.width: 1
 
+                // ★ pathCol 不用 anchors.fill(只用父宽), 高度也**不能**写
+                //   `height: implicitHeight` —— 那是自引用(implicitHeight
+                //   由自己的子项算出), 会构成
+                //   父矩形高 ← pathCol.implicitHeight ← pathCol.height(自引用)
+                //   的绑定循环, 实测报 contentHeight Binding loop。
+                //   高度完全不设, 让 Layout 自己按内容撑开。
                 ColumnLayout {
-                    spacing: 1
-                    Layout.fillWidth: true
+                    id: pathCol
+                    width: parent.width - 12
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    // ★ 同 CategoryPage.detailCol: 只写 horizontalCenter 时
+                    //   y 默认 0, 内容会压在上边框上(实测上边距仅 3px)。
+                    //   必须补垂直居中, 上下才都有留白。
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
+
                     Label {
-                        text: "系统通知"
-                        color: Theme.textHi
-                        font.pixelSize: Theme.fsBody
-                        font.bold: true
-                    }
-                    Label {
-                        text: "iCloud 卡死时发一条 Windows 系统通知（进通知中心，"
-                              + "窗口最小化或隐藏也能收到）；窗口正好在前台时，"
-                              + "同时再弹一条窗口内提醒"
+                        text: "同步根: " + Bridge.driveRoot
                         color: Theme.textLo
-                        font.pixelSize: Theme.fsSmall
-                        wrapMode: Text.WordWrap
+                        font.pixelSize: Theme.fsTiny
+                        font.family: "Consolas, monospace"
+                        elide: Text.ElideMiddle
                         Layout.fillWidth: true
                     }
-                    // 系统通知被用户在 Windows 设置里关掉时必须说出来 ——
-                    // 否则告警会"看起来发了、实际没人看见"。
                     Label {
-                        visible: !Bridge.systemNotifyAvailable
-                        text: "⚠ 系统通知当前不可用（可能被 Windows 设置或"
-                              + "专注助手拦下）；告警将只弹窗口内提醒"
-                        color: Theme.warn
-                        font.pixelSize: Theme.fsSmall
-                        wrapMode: Text.WordWrap
+                        text: "历史: " + Bridge.stateFilePath()
+                        color: Theme.textLo
+                        font.pixelSize: Theme.fsTiny
+                        font.family: "Consolas, monospace"
+                        elide: Text.ElideMiddle
                         Layout.fillWidth: true
+                    }
+                    Label {
+                        text: "版本: " + AppVersion + "  |  iCloud " + Bridge.clientVersion
+                        color: Theme.textLo
+                        font.pixelSize: Theme.fsTiny
                     }
                 }
+            }
 
-                AppButton {
-                    id: testNotifyBtn
-                    kind: "ghost"
-                    text: "测试系统通知"
-                    onClicked: Bridge.testSystemNotification()
-                    ToolTip.visible: hovered
-                    ToolTip.text: "立即发一条 Windows 系统通知；窗口在前台时同时弹窗口内提醒"
-                    ToolTip.delay: 600
+            // ══════════════════════════════════════════════════
+            //  项目仓库 (点击用默认浏览器打开)
+            //  P4: 与版本信息并入「数据与路径」组尾卡片。
+            // ══════════════════════════════════════════════════
+            Rectangle {
+                id: repoBox
+                Layout.fillWidth: true
+                // ★ 固定高度, 不用 repoRow.implicitHeight 推导。
+                //   之前写成 anchors.fill 的 RowLayout + 父矩形高度依赖其
+                //   implicitHeight, 形成循环: 父.height ← row.implicitHeight
+                //   ← (row anchors.fill 父) ← 父.height。点击开关触发重算时
+                //   Qt 报 "Binding loop detected for contentHeight",
+                //   表现为界面出现随机彩色线条(渲染撕裂)。这里断开依赖。
+                Layout.preferredHeight: 28
+                color: Theme.bgInput
+                radius: Theme.radius
+                border.color: repoMouse.containsMouse ? Theme.info : Theme.border
+                border.width: 1
+                Behavior on border.color { ColorAnimation { duration: Theme.durHover } }
+
+                Label {
+                    id: repoTitle
+                    anchors.left: parent.left
+                    anchors.leftMargin: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "项目仓库"
+                    color: Theme.textLo
+                    font.pixelSize: Theme.fsTiny
+                }
+
+                Label {
+                    id: repoLink
+                    // 仓库地址单点来源, 换仓库改这一处即可
+                    readonly property string url: "https://github.com/zvozve/icloud-mon"
+                    anchors.left: repoTitle.right
+                    anchors.leftMargin: Theme.sp
+                    anchors.right: parent.right
+                    anchors.rightMargin: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: url
+                    color: repoMouse.containsMouse ? Theme.infoHi : Theme.info
+                    font.pixelSize: Theme.fsTiny
+                    font.underline: repoMouse.containsMouse
+                    elide: Text.ElideRight
+                }
+
+                MouseArea {
+                    id: repoMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Bridge.openUrl(repoLink.url)
                 }
             }
 
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
+
+            SectionLabel { title: "导航与类别" }
 
             // ══════════════════════════════════════════════════
             //  类别启用状态（手动指定）
@@ -831,110 +960,8 @@ Item {
                 }
             }
 
-            // ══════════════════════════════════════════════════
-            //  路径信息 (只读)
-            // ══════════════════════════════════════════════════
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: pathCol.implicitHeight + 12
-                color: Theme.bgInput
-                radius: Theme.radius
-                border.color: Theme.border
-                border.width: 1
-
-                // ★ pathCol 不用 anchors.fill(只用父宽), 高度也**不能**写
-                //   `height: implicitHeight` —— 那是自引用(implicitHeight
-                //   由自己的子项算出), 会构成
-                //   父矩形高 ← pathCol.implicitHeight ← pathCol.height(自引用)
-                //   的绑定循环, 实测报 contentHeight Binding loop。
-                //   高度完全不设, 让 Layout 自己按内容撑开。
-                ColumnLayout {
-                    id: pathCol
-                    width: parent.width - 12
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    // ★ 同 CategoryPage.detailCol: 只写 horizontalCenter 时
-                    //   y 默认 0, 内容会压在上边框上(实测上边距仅 3px)。
-                    //   必须补垂直居中, 上下才都有留白。
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 2
-
-                    Label {
-                        text: "同步根: " + Bridge.driveRoot
-                        color: Theme.textLo
-                        font.pixelSize: Theme.fsTiny
-                        font.family: "Consolas, monospace"
-                        elide: Text.ElideMiddle
-                        Layout.fillWidth: true
-                    }
-                    Label {
-                        text: "历史: " + Bridge.stateFilePath()
-                        color: Theme.textLo
-                        font.pixelSize: Theme.fsTiny
-                        font.family: "Consolas, monospace"
-                        elide: Text.ElideMiddle
-                        Layout.fillWidth: true
-                    }
-                    Label {
-                        text: "版本: " + AppVersion + "  |  iCloud " + Bridge.clientVersion
-                        color: Theme.textLo
-                        font.pixelSize: Theme.fsTiny
-                    }
-                }
-            }
-
-            // ══════════════════════════════════════════════════
-            //  项目仓库 (点击用默认浏览器打开)
-            // ══════════════════════════════════════════════════
-            Rectangle {
-                id: repoBox
-                Layout.fillWidth: true
-                // ★ 固定高度, 不用 repoRow.implicitHeight 推导。
-                //   之前写成 anchors.fill 的 RowLayout + 父矩形高度依赖其
-                //   implicitHeight, 形成循环: 父.height ← row.implicitHeight
-                //   ← (row anchors.fill 父) ← 父.height。点击开关触发重算时
-                //   Qt 报 "Binding loop detected for contentHeight",
-                //   表现为界面出现随机彩色线条(渲染撕裂)。这里断开依赖。
-                Layout.preferredHeight: 28
-                color: Theme.bgInput
-                radius: Theme.radius
-                border.color: repoMouse.containsMouse ? Theme.info : Theme.border
-                border.width: 1
-                Behavior on border.color { ColorAnimation { duration: Theme.durHover } }
-
-                Label {
-                    id: repoTitle
-                    anchors.left: parent.left
-                    anchors.leftMargin: 6
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "项目仓库"
-                    color: Theme.textLo
-                    font.pixelSize: Theme.fsTiny
-                }
-
-                Label {
-                    id: repoLink
-                    // 仓库地址单点来源, 换仓库改这一处即可
-                    readonly property string url: "https://github.com/zvozve/icloud-mon"
-                    anchors.left: repoTitle.right
-                    anchors.leftMargin: Theme.sp
-                    anchors.right: parent.right
-                    anchors.rightMargin: 6
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: url
-                    color: repoMouse.containsMouse ? Theme.infoHi : Theme.info
-                    font.pixelSize: Theme.fsTiny
-                    font.underline: repoMouse.containsMouse
-                    elide: Text.ElideRight
-                }
-
-                MouseArea {
-                    id: repoMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Bridge.openUrl(repoLink.url)
-                }
-            }
+            // ★ 路径信息与项目仓库已上移到「数据与路径」组(P4 重排),
+            //   「导航与类别」组以默认启动页收尾。
 
             Item { Layout.preferredHeight: Theme.spL }
         }
