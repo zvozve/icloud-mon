@@ -159,10 +159,12 @@ ApplicationWindow {
     }
 
     // ── 侧边栏拖动排序的列表级共享状态(P6) ──
-    // 每个可拖 NavItem 都读写这两个值(经 dragMoved 信号),
-    // 状态放列表级才能让"插入指示线"出现在别的行上。
+    // 每个可拖 NavItem 都读写这几个值(经 dragMoved/dragged 信号),
+    // 状态放列表级: 让位位移要让"别的行"动, 只靠被拖项自己做不到。
+    // navDragDeltaY = 指针相对按下点的竖向位移(被拖项跟手用)。
     property int navDragIndex: -1
     property int navDropIndex: -1
+    property real navDragDeltaY: 0
 
     // ── 窗口内提示条状态 ──
     // 它管两件事: ①操作反馈(开关/重启/定位失败等)
@@ -357,16 +359,19 @@ ApplicationWindow {
                         activity: modelData === "drive" && Bridge.busy
                         onActivated: win.currentKey = modelData
 
-                        // ── 拖动排序(P6) ──
+                        // ── 拖动排序(P6; P8 改实时跟手+让位) ──
                         navIndex: index
                         navCount: win.navKeys.length
                         reorderable: true
                         dragIndex: win.navDragIndex
                         dropIndex: win.navDropIndex
+                        dragDelta: win.navDragDeltaY
                         onDragMoved: function(from, to) {
                             win.navDragIndex = from
                             win.navDropIndex = to
+                            if (from < 0) win.navDragDeltaY = 0
                         }
+                        onDragged: function(dy) { win.navDragDeltaY = dy }
                         onDropCommitted: function(from, to) {
                             Bridge.moveCategoryTo(win.navKeys[from], to)
                         }

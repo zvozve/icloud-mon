@@ -31,25 +31,64 @@ Rectangle {
     // reorderable: 该项是否可拖动重排(仅中间四类; 首页/设置固定)。
     // navIndex:    在 navOrder 里的行号(位移折算落点用)。
     // navCount:    可排序项总数(夹住落点用)。
-    // dragIndex/dropIndex: 列表级共享状态(由 Main 持有并回填),
-    //                      正被拖的行 / 当前插入目标行。
-    // dragMoved(from,to):    拖动中目标行变化 —— Main 更新共享状态。
+    // dragIndex/dropIndex/dragDelta: 列表级共享状态(由 Main 持有并回填):
+    //   正被拖的行 / 当前目标行 / 指针相对按下点的竖向位移。
+    // dragMoved(from,to): 拖动中目标行变化 —— Main 更新共享状态。
+    // dragged(dy):         拖动中指针位移变化 —— Main 更新共享位移。
     // dropCommitted(from,to): 松手提交 —— Main 调 Bridge.moveCategoryTo。
     property bool reorderable: false
     property int navIndex: -1
     property int navCount: 0
     property int dragIndex: -1
     property int dropIndex: -1
+    property real dragDelta: 0
     signal dragMoved(int from, int to)
+    signal dragged(real dy)
     signal dropCommitted(int from, int to)
 
-    // 正被拖: 提亮 + 半透明 + 抬层级(同设置页旧拖拽行的表达)
+    // 正被拖: 半透明 + 微放大 + 抬层级(跟随指针的位移在 shiftY 里)
     readonly property bool isDragging: dragIndex === navIndex
     z: isDragging ? 10 : 0
     opacity: isDragging ? 0.7 : 1.0
     scale: isDragging ? 1.02 : 1.0
     Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
     Behavior on scale { NumberAnimation { duration: Theme.durHover } }
+
+    // ── 实时让位位移(P8) ──
+    // 拖动中**模型不动**(动了 navOrder 就变, Repeater 全量重建,
+    // 正在抓按的委托会被销毁, 拖拽当场断掉 —— 设置页旧排序区因此只能
+    // 松手提交)。视觉全靠 transform:
+    //   被拖项: 跟随指针(夹在列表范围内);
+    //   途经项: 各自让出一行(向下拖 → 被跨过的项上移一格, 反之亦然);
+    //   其余项: 不动。
+    // transform 不参与布局, 与 ColumnLayout 不打架。
+    readonly property real shiftY: {
+        if (dragIndex < 0 || navIndex < 0)
+            return 0
+        if (navIndex === dragIndex) {
+            var up = -navIndex * height
+            var down = (navCount - 1 - navIndex) * height
+            return Math.max(up, Math.min(down, dragDelta))
+        }
+        if (dragIndex < dropIndex && navIndex > dragIndex
+                && navIndex <= dropIndex)
+            return -height
+        if (dragIndex > dropIndex && navIndex >= dropIndex
+                && navIndex < dragIndex)
+            return height
+        return 0
+    }
+    transform: Translate {
+        id: shift
+        y: item.shiftY
+        Behavior on y {
+            NumberAnimation {
+                // 被拖项跟指针不缓动(0ms), 让位项短缓动顺滑换位
+                duration: item.isDragging ? 0 : 120
+                easing.type: Easing.OutCubic
+            }
+        }
+    }
 
     height: Theme.navItemH
     radius: Theme.radius
@@ -156,16 +195,8 @@ Rectangle {
         y: item.collapsed ? 8 : (item.height - height) / 2
     }
 
-    // 拖到目标行时顶部出现 2px 插入指示线(同设置页旧列表的表达)
-    Rectangle {
-        visible: item.dropIndex >= 0 && item.dropIndex === item.navIndex
-                && item.dragIndex !== item.navIndex
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 2
-        color: Theme.accent
-    }
+    // 拖动中不再画插入指示线: 途经项实时让位后, "会插到哪"一眼可见,
+    // 再叠一条线反而多一层噪音。
 
     MouseArea {
         id: hover
@@ -193,15 +224,18 @@ Rectangle {
             //   踩过(详见被删的排序区注释, 已随 P6 移除)。
             if (Math.abs(mouse.y - pressY) > 6) dragged = true
             if (!dragged) return
-            var moved = Math.round((mouse.y - pressY) / item.height)
+            var dy = mouse.y - pressY
+            var moved = Math.round(dy / item.height)
             var target = Math.max(0, Math.min(item.navCount - 1,
                                                pressIndex + moved))
             item.dragMoved(pressIndex, target)
+            item.dragged(dy)
         }
         onReleased: {
             if (pressIndex >= 0 && dragged) {
                 var to = item.dropIndex
                 item.dragMoved(-1, -1)
+                item.dragged(0)
                 if (to >= 0 && to !== pressIndex)
                     item.dropCommitted(pressIndex, to)
             }
