@@ -96,21 +96,32 @@ Canvas {
 
         case "drive":
             // 云朵: 平底 + 三个圆丘(贝塞尔拟合, 无填充)
-            ctx.moveTo(5, 19)
+            // ★ P7: 左端从 3.5 收到 3 —— 全部字形的视觉左缘统一在
+            //   x=3(见文件头注释的 24 网格约定), 导航栏里才齐得成一条线。
+            ctx.moveTo(3, 19)
             ctx.lineTo(17, 19)
             ctx.quadraticCurveTo(21.5, 19, 21, 14.5)   // 右端上收
             ctx.quadraticCurveTo(20.8, 9.5, 15.5, 9.5) // 右丘
             ctx.quadraticCurveTo(14.5, 4.5, 10, 5)     // 顶丘
-            ctx.quadraticCurveTo(3.5, 5, 3.5, 10.5)    // 左丘
-            ctx.quadraticCurveTo(3.5, 18, 5, 19)       // 左端收口回起点
+            ctx.quadraticCurveTo(3, 5, 3, 10.5)        // 左丘
+            ctx.quadraticCurveTo(3, 18, 3, 19)        // 左端收口回起点
             break
 
         case "photos":
-            // 画框 + 太阳 + 山
-            rrect(3, 3, 18, 18, 2)
-            ctx.moveTo(4.5, 16.5); ctx.lineTo(9, 11.5); ctx.lineTo(12.5, 15)
-            ctx.moveTo(14, 13.5); ctx.lineTo(17, 16.5); ctx.lineTo(19.5, 13.5)
-            ctx.moveTo(10.2, 6.8); ctx.arc(8.5, 6.8, 1.7, 0, Math.PI * 2)
+            // ★ P7: 原方形画框版是导航里唯一带封闭外框的字形, 总线条
+            //   最长、16px 下最密, 显得"细、乱、不像一套"。改开放线风格。
+            //   ★ 太阳小圆不要: r<3/24 的描边圆在 16px 下必然糊成色块
+            //     (实测上一版被看成"小人脑袋")。
+            //   ★ 也不能只画"山形折线"不带底边 —— 开放 W 折线在图标
+            //     列里看着像"残缺/没画完"(实测第二版)。改成与云朵同一
+            //     语言的**单一闭合山形剪影**: 一个轮廓、无内部细节,
+            //     密度与云/书签/锁一致, 左缘 x=3。
+            ctx.moveTo(3, 18)
+            ctx.lineTo(8.5, 9.5)
+            ctx.lineTo(12, 13)
+            ctx.lineTo(15.5, 9)
+            ctx.lineTo(21, 18)
+            ctx.closePath()
             break
 
         case "passwords":
@@ -124,11 +135,13 @@ Canvas {
 
         case "bookmarks":
             // 书签: 顶边圆角 + 底部燕尾
-            ctx.moveTo(5, 21); ctx.lineTo(5, 5)
-            ctx.quadraticCurveTo(5, 3, 7, 3)
-            ctx.lineTo(17, 3)
-            ctx.quadraticCurveTo(19, 3, 19, 5)
-            ctx.lineTo(19, 21)
+            // ★ P7: 从 5..19 加宽到 3.5..20.5 —— 原来比其他字形窄两格,
+            //   左缘虚进一截, 在导航栏里“不齐”的观感主要来自它。
+            ctx.moveTo(3.5, 21); ctx.lineTo(3.5, 5)
+            ctx.quadraticCurveTo(3.5, 3, 5.5, 3)
+            ctx.lineTo(18.5, 3)
+            ctx.quadraticCurveTo(20.5, 3, 20.5, 5)
+            ctx.lineTo(20.5, 21)
             ctx.lineTo(12, 16)
             ctx.closePath()
             break
