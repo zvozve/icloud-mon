@@ -21,7 +21,9 @@ REM =====================================================================
 setlocal
 
 set VCVARS=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat
-set QTDIR=C:/Container/Applications/QT/6.8.3/msvc2022_64
+REM qt dir moved with the machine: was C:/Container/Applications/QT/...,
+REM this machine keeps the same kit under C:/Applications/QT/.
+set QTDIR=C:/Applications/QT/6.8.3/msvc2022_64
 set BUILDDIR=build
 set TARGET=iCloudMon.exe
 
