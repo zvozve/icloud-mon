@@ -197,7 +197,8 @@ QtObject {
     // ══════════════════════════════════════════════════════════════
     readonly property color rowHover: palette.rowHover
 
-    // 全局顶栏高度(P2)。与导航项 navItemH 同为 40, 两条横带高度对齐。
+    // 全局顶栏高度(P2)。窄图标栏(P11)通高、无横带观感, 顶栏保持 40 不动
+    // (P12 把 navItemH 调到 44 后两者不再刻意对齐)。
     readonly property int headerH: 40
 
     // ── 边框 ──
@@ -257,14 +258,18 @@ QtObject {
         }
     }
 
-    // ── 导航栏 (仿 UWP NavigationView) ──
+    // ── 导航栏 (P11 起: Clash Verge 式固定窄图标栏, 无展开态) ──
     readonly property color navBg:        palette.navBg
     readonly property color navHover:     palette.navHover
     readonly property color navActive:    palette.navActive
-    readonly property int   navW:          200        // 展开宽度
-    readonly property int   navWMin:        52        // 折叠宽度(仅图标)
-    readonly property int   navItemH:       40
-    readonly property int   navIconSize:    16
+    // ★ P12 调大点击目标(用户反馈"太小了, 不好点"):
+    //   栏宽 52 -> 64, 行高 40 -> 44, 图标 16 -> 20。
+    //   44px 行高 + 64px 栏宽已到桌面点击目标的舒适区, 再大整栏会显松散;
+    //   拖动排序的落点折算用的是 item.height, 行高变化不需要改公式。
+    //   (navW=200 的展开宽度随 P11 删除, 窄栏没有展开态。)
+    readonly property int   navWMin:       64         // 栏宽(固定, 仅图标)
+    readonly property int   navItemH:      44
+    readonly property int   navIconSize:    20
 
     // ── 字号 ──
     readonly property int fsTiny:  11
