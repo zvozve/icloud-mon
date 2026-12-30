@@ -30,9 +30,11 @@ Rectangle {
     height: Theme.navItemH
     radius: Theme.radius
     // 灰化的项不做悬停提亮: 它本来就是"不可用"的表达, 亮起来会自相矛盾
+    // 透明端用 fade0(navHover): "transparent" 会被 ColorAnimation 当成
+    // 黑色+alpha0 插值, 悬停瞬间先闪一层深黑半透明膜(见 Theme.fade0 注)。
     color: selected ? Theme.navActive
                     : (hover.containsMouse && !dimmed ? Theme.navHover
-                                                      : "transparent")
+                                                      : Theme.fade0(Theme.navHover))
     Behavior on color { ColorAnimation { duration: Theme.durHover } }
 
     // ── 选中指示条 ──

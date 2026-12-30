@@ -708,8 +708,11 @@ Item {
                         }
 
                         background: Rectangle {
+                            // 透明端用 fade0(bgHover): "transparent" 会被
+                            // ColorAnimation 当成黑色+alpha0 插值, 拖拽高亮
+                            // 出现/消失时先闪一层深黑半透明膜(见 Theme.fade0 注)。
                             color: orderList.dragIndex === orderRow.index
-                                   ? Theme.bgHover : "transparent"
+                                   ? Theme.bgHover : Theme.fade0(Theme.bgHover)
                             radius: Theme.radiusSm
                             Behavior on color { ColorAnimation { duration: Theme.durHover } }
                         }

@@ -166,6 +166,16 @@ QtObject {
     // 四种斑马纹观感; 统一到这里一个 token。
     readonly property color rowAlt: palette.rowAlt
 
+    // ── 悬停淡入的"零起点"色 ──
+    // ★ ColorAnimation 对 "transparent" 插值时, RGB 从**黑**起步
+    //   (transparent = #00000000, 四个通道一起动)。从透明淡入一个浅灰,
+    //   中间帧是 rgb(29,29,30) a=31 这类深黑半透明膜 —— 表现为"悬停先闪
+    //   一下深黑色, 再落回浅灰色"。
+    //   解法: 透明端不用 "transparent", 改用**同一 RGB、alpha=0** 的色,
+    //   插值时 RGB 恒定只动 alpha, 淡入干净。所有"透明 <-> 实色"且挂了
+    //   Behavior 的悬停底色一律走 fade0(实色)。
+    function fade0(c) { return Qt.rgba(c.r, c.g, c.b, 0) }
+
     // ══════════════════════════════════════════════════════════════
     //  悬停规则 —— 全程序只有这一套, 新加交互元素照此办理
     //

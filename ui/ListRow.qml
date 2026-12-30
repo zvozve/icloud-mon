@@ -42,8 +42,10 @@ Rectangle {
     implicitHeight: rowHeight
     // 整行平铺, 不做圆角色块(见文件头说明)
     radius: 0
+    // 透明端用 fade0(rowHover): 直接写 "transparent" 会被 ColorAnimation
+    // 当成黑色+alpha0 插值, 悬停瞬间先闪一层深黑半透明膜(见 Theme.fade0 注)。
     color: hovered ? Theme.rowHover
-                   : (alt ? Theme.rowAlt : "transparent")
+                   : (alt ? Theme.rowAlt : Theme.fade0(Theme.rowHover))
     Behavior on color { ColorAnimation { duration: Theme.durHover } }
 
     // 内容槽: 调用处写的子项统一进这里

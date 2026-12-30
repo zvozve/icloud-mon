@@ -38,11 +38,13 @@ Button {
     // ── 配色 ──
     // 全部走只读属性集中推导, 不在 background/contentItem 里各写一份条件,
     // 否则改一个变体要改三处, 迟早再次走样。
+    // 透明端用 fade0(): "transparent" 会被 ColorAnimation 当成黑色+alpha0
+    // 插值, 悬停瞬间先闪一层深黑半透明膜(见 Theme.fade0 注)。
     readonly property color _bg:
-          !control.enabled   ? "transparent"
+          !control.enabled   ? Theme.fade0(Theme.bgHover)
         : control.kind === "primary" ? (control.hovered ? Theme.infoHi : Theme.info)
-        : control.kind === "danger"  ? (control.hovered ? Theme.err : "transparent")
-        : (control.hovered ? Theme.bgHover : "transparent")
+        : control.kind === "danger"  ? (control.hovered ? Theme.err : Theme.fade0(Theme.err))
+        : (control.hovered ? Theme.bgHover : Theme.fade0(Theme.bgHover))
 
     readonly property color _border:
           !control.enabled   ? Theme.border
