@@ -238,17 +238,6 @@ inline QString quotaPrefFile()
         + QStringLiteral("/iCloudWinPref.plist");
 }
 
-// UWP 后台任务的注册表根键。各任务的 State: 2=启用 0=未启用。
-// ⚠ 实测只有云盘和相册与 iCloud 设置界面吻合; 密码/书签对不上, 详见
-// IcloudCategories.h 的说明 —— 只能当参考值。
-inline QString startupTaskRoot()
-{
-    return QStringLiteral(
-        "HKEY_CURRENT_USER\\Software\\Classes\\Local Settings\\Software\\"
-        "Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\"
-        "AppleInc.iCloud_nzyj5cx40ttqa");
-}
-
 // 状态历史 (卡死检测基线)
 inline QString stateFile()
 {

@@ -4,9 +4,9 @@
 //  内容从 Bridge.categories 里按 catKey 取, 不写死任何一类 ——
 //  加类别时只要数据层多输出一项, 这里不用改。
 //
-//  重要: 「是否启用」的自动检测对密码/书签**不可靠**(见 IcloudCategories.h),
-//  所以页面上同时显示"生效值"和"自动检测依据", 让用户一眼看出当前值
-//  是手动指定的还是自动推断的。
+//  P13: 原来页面上有"未启用"提示块与「启用状态来源」说明块
+//  (自动检测/手动指定的依据展示), 随"类别启用状态"概念删除
+//  (自动检测对密码/书签本就不可靠, 见 IcloudCategories.h)。
 // ======================================================================
 import QtQuick 2.15
 import QtQuick.Controls 2.15
@@ -27,7 +27,6 @@ Item {
                 return list[i]
         return null
     }
-    readonly property bool isOn: cat !== null && cat.enabled === true
 
     Flickable {
         id: body
@@ -93,14 +92,11 @@ Item {
                     anchors.margins: Theme.spL
                     spacing: Theme.sp
 
-                    StatusDot {
-                        size: Theme.dotLg
-                        dotColor: page.isOn ? Theme.ok : Theme.textLo
-                        Layout.alignment: Qt.AlignVCenter
-                    }
                     // ★ P2: 页名交给全局顶栏后, 这里不再重复写"相册/密码/书签",
                     //   改成该类的**摘要**(本地/云端条数等) —— 同一个信息只出现一次,
-                    //   而标题位又不会空掉。P3 会把这行重构成"标题 + 状态 chip"。
+                    //   而标题位又不会空掉。
+                    //   (P13: 原标题行的状态灯与"未启用"胶囊随启用概念删除 ——
+                    //    状态灯的语义就是"启用与否", 没了语义就不再保留。)
                     Label {
                         text: page.cat ? page.cat.summary : ""
                         color: Theme.textHi
@@ -110,34 +106,10 @@ Item {
                         Layout.minimumWidth: 0
                         elide: Text.ElideRight
                     }
-                    Rectangle {
-                        visible: !page.isOn
-                        Layout.alignment: Qt.AlignVCenter
-                        width: 64; height: 22
-                        radius: Theme.radiusPill
-                        color: Theme.bgInput
-                        border.color: Theme.borderHi
-                        border.width: 1
-                        Text {
-                            anchors.centerIn: parent
-                            text: "未启用"
-                            color: Theme.textLo
-                            font.pixelSize: Theme.fsSmall
-                        }
-                    }
-                    Item { Layout.fillWidth: true }
                 }
             }
 
-            // 未启用时给一条醒目的说明, 免得以为是"没数据"。
-            // P1: 改用统一说明块 PanelNote —— 原先这里写死 44 高(文字换行会压字),
-            //     描边还是 borderHi, 与「启用状态来源」块的 border 不一致。
-            PanelNote {
-                Layout.fillWidth: true
-                visible: !page.isOn
-                text: "此类同步当前标记为未启用，下面的数据可能为空或不更新。"
-                      + "启用状态可在「设置」里修改。"
-            }
+            // (P13: 原这里的"未启用"醒目说明块已随概念删除。)
 
             // ── 摘要 ──
             // 摘要已经提到上面的标题容器里了, 这里不再重复一遍(同一行字
@@ -203,39 +175,8 @@ Item {
                 }
             }
 
-            // ── 启用状态来源 ──
-            // P1: 并入统一说明块 PanelNote —— 底色/描边/圆角与其它说明块一致,
-            //     高度由内容自撑。子项直接进 PanelNote 内部的 ColumnLayout,
-            //     所以照旧写 Layout.fillWidth。
-            PanelNote {
-                Layout.fillWidth: true
-
-                Label {
-                    text: "启用状态来源"
-                    color: Theme.textHi
-                    font.pixelSize: Theme.fsSmall
-                    font.bold: true
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: page.cat && page.cat.userSet === true
-                          ? "手动指定：" + (page.cat.enabled ? "已启用" : "未启用")
-                          : "自动检测：" + (page.cat && page.cat.autoOn
-                                            ? "判定为已启用" : "判定为未启用")
-                            + "（尚未手动指定）"
-                    color: Theme.textMid
-                    font.pixelSize: Theme.fsSmall
-                    wrapMode: Text.WordWrap
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: "自动检测依据：" + (page.cat ? page.cat.autoWhy : "—")
-                    color: Theme.textLo
-                    font.pixelSize: Theme.fsTiny
-                    font.family: "Consolas, monospace"
-                    wrapMode: Text.WordWrap
-                }
-            }
+            // (P13: 原「启用状态来源」说明块(手动指定/自动检测依据)
+            //  随启用概念删除, 不再展示检测依据。)
 
             // ── 补充说明 ──
             Label {

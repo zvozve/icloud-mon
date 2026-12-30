@@ -18,50 +18,15 @@ import QtQuick.Layouts 1.15
 Item {
     id: page
 
-    // 默认启动页下拉的模型: 首页 + 中间四类(按当前侧边栏顺序, 只列已启用的)
-    // + 设置。顺序与侧边栏保持一致, 否则下拉里的顺序和实际导航对不上;
-    // 未启用的类别在侧边栏已隐藏, 这里也不再列为可选启动页。
-    readonly property var pageModel: {
-        // ★ 必须返回**字符串数组**(页面名), 不能是 {key,name} 对象数组。
-        //
-        //   原来返回 [{key:"home",name:"首页"}, ...] 并配合 textRole:"name"。
-        //   但 ComboBox 的 displayText 是在 **C++ 侧**读的 model —— 对 QML
-        //   的 JS 数组, 它取不到对象的 "name" 字段, 于是关闭态显示的是
-        //   错的文字(实测显示"云盘"但那一项与实际选择对不上)。
-        //   字符串数组是 ComboBox 的原生 model 类型, 显示绝对正确;
-        //   需要 key 时用 pageKeys(下标一一对应)。
-        var cats = Bridge.categories
-        var m = [ "首页" ]
-        var o = Bridge.navOrder
-        for (var i = 0; i < o.length; ++i) {
-            var enabled = true
-            for (var j = 0; j < cats.length; ++j)
-                if (cats[j].key === o[i]) { enabled = cats[j].enabled === true; break }
-            // 只列**已启用**的类别: 未启用的在侧边栏和主页都隐藏了,
-            // 这里列出来会让用户选到一个打不开的页面。
-            if (enabled) m.push(Bridge.categoryName(o[i]))
-        }
-        m.push("设置")
-        return m
-    }
-
-    // 与 pageModel 下标一一对应的 key 数组(首页固定在 0, 设置固定在末尾)
-    readonly property var pageKeys: {
-        var cats = Bridge.categories
-        var k = [ "home" ]
-        var o = Bridge.navOrder
-        for (var i = 0; i < o.length; ++i) {
-            var enabled = true
-            for (var j = 0; j < cats.length; ++j)
-                if (cats[j].key === o[i]) { enabled = cats[j].enabled === true; break }
-            if (enabled) k.push(o[i])
-        }
-        k.push("settings")
-        return k
-    }
+    // P13: 「导航与类别」组(类别启用状态 + 默认启动页)已整体删除 ——
+    //      启用状态概念彻底移除(四类永远可用), 启动固定打开首页;
+    //      排序仍在侧边栏拖动完成。原 pageModel/pageKeys 辅助属性
+    //      只服务于默认启动页下拉, 一并移除。
 
     // ── P4 小节标题 ──
-    // 四组: 主题与外观 / 监控行为 / 数据与路径 / 导航与类别(方案 6.5)。
+    // 三组(P13 起): 主题与外观 / 监控行为 / 数据与路径。
+    // 原第四组「导航与类别」(方案 6.5)已随类别启用状态、默认启动页
+    // 两个功能的移除而整组删除。
     // inline component, 组内行式布局不变, 只加标题。
     component SectionLabel: Label {
         property string title: ""
@@ -634,157 +599,15 @@ Item {
                 }
             }
 
-            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
-
-            SectionLabel { title: "导航与类别" }
-
-            // ══════════════════════════════════════════════════
-            //  类别启用状态（手动指定）
-            // ══════════════════════════════════════════════════
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 4
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Label {
-                        text: "类别启用状态"
-                        color: Theme.textHi
-                        font.pixelSize: Theme.fsBody
-                        font.bold: true
-                        Layout.fillWidth: true
-                    }
-                    // 原「侧边栏顺序」区的恢复默认入口保留在这里(P6 移除了排序区)
-                    AppButton {
-                        id: resetOrderBtn
-                        kind: "ghost"
-                        text: "恢复默认顺序"
-                        onClicked: Bridge.resetNavOrder()
-                        ToolTip.visible: hovered
-                        ToolTip.text: "中间四类的排序恢复为 云盘/相册/密码/书签"
-                        ToolTip.delay: 600
-                    }
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: "自动检测只对云盘和相册可靠；密码和书签检测不出来"
-                          + "（真正的开关存在被 iCloud 独占锁定的配置里）。"
-                          + "请在下面手动指定，点「自动」可恢复为自动检测。"
-                    color: Theme.textLo
-                    font.pixelSize: Theme.fsTiny
-                    wrapMode: Text.WordWrap
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: "排序：在左侧边栏按住类别项上下拖动即可，首页与设置位置固定。"
-                    color: Theme.textLo
-                    font.pixelSize: Theme.fsTiny
-                    wrapMode: Text.WordWrap
-                }
-
-                Repeater {
-                    model: Bridge.categories
-
-                    delegate: RowLayout {
-                        required property var modelData
-                        required property int index
-                        Layout.fillWidth: true
-                        spacing: Theme.sp
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
-                            Label {
-                                text: modelData.name
-                                      + (modelData.userSet ? "（手动指定）"
-                                                           : "（自动检测）")
-                                color: Theme.textHi
-                                font.pixelSize: Theme.fsSmall
-                                font.bold: true
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: "自动检测："
-                                      + (modelData.autoOn ? "已启用" : "未启用")
-                                      + " · " + modelData.autoWhy
-                                color: Theme.textLo
-                                font.pixelSize: Theme.fsTiny
-                                elide: Text.ElideRight
-                            }
-                        }
-
-                        AppButton {
-                            id: autoBtn
-                            kind: "ghost"
-                            text: "自动"
-                            enabled: modelData.userSet === true
-                            onClicked: Bridge.clearCategoryEnabled(modelData.key)
-                            ToolTip.visible: hovered
-                            ToolTip.text: "清除手动指定，回退到自动检测"
-                            ToolTip.delay: 600
-                        }
-
-                        AppSwitch {
-                            checked: modelData.enabled === true
-                            onToggled: Bridge.setCategoryEnabled(modelData.key,
-                                                                 checked)
-                        }
-                    }
-                }
-            }
-
-            // ★ P6: 原「侧边栏顺序」排序区已移除 —— 排序直接在侧边栏按住
-            //   导航项上下拖动完成(首页/设置位置固定, 中间四类可拖),
-            //   拖拽实现与坑位记录见 NavItem.qml / Main.qml。
-            // ══════════════════════════════════════════════════
-            //  默认启动页
-            // ══════════════════════════════════════════════════
-            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
-
-            RowLayout {
-                Layout.fillWidth: true
-
-                ColumnLayout {
-                    spacing: 1
-                    Layout.fillWidth: true
-                    Label {
-                        text: "默认启动页"
-                        color: Theme.textHi
-                        font.pixelSize: Theme.fsBody
-                        font.bold: true
-                    }
-                    Label {
-                        text: "下次启动时打开哪一页"
-                        color: Theme.textLo
-                        font.pixelSize: Theme.fsSmall
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
-                    }
-                }
-
-                // 原来用裸 ComboBox, 走 Fusion 浅色默认皮肤, 与深色主题完全不搭。
-    // 换统一的 AppComboBox(背景/文字/箭头/下拉列表全部走 Theme)。
-    AppComboBox {
-                    id: defaultPageBox
-                    Layout.preferredWidth: 160
-                    // model 现在是**字符串数组**(页面名), ComboBox 直接显示,
-                    // 不需要 textRole —— 之前用 textRole 配对象数组是显示错误
-                    // 的根源(C++ 侧读不到 JS 对象的 name 字段)。
-                    model: page.pageModel
-                    currentIndex: {
-                        var k = page.pageKeys
-                        for (var i = 0; i < k.length; ++i)
-                            if (k[i] === Bridge.defaultPage)
-                                return i
-                        return 0
-                    }
-                    // 下标对应 pageKeys, 由它取 key 写回。
-                    onActivated: Bridge.defaultPage = page.pageKeys[index]
-                }
-            }
-
-            // ★ 路径信息与项目仓库已上移到「数据与路径」组(P4 重排),
-            //   「导航与类别」组以默认启动页收尾。
+            // ════════════════════════════════════════════════════════
+            //  ★ P13: 「导航与类别」组(类别启用状态 + 默认启动页)已删除。
+            //      - 类别启用状态: 随"启用状态"概念整体移除(四类永远可用,
+            //        自动检测/手动指定双轨机制不可靠且用户不想管理,
+            //        见 IcloudCategories.h); 同组里的「恢复默认顺序」
+            //        按钮一并移除, 排序只靠侧边栏拖动。
+            //      - 默认启动页: 设置项删除, 启动固定打开首页。
+            //        底部留白由下面的 Item 收尾。
+            // ════════════════════════════════════════════════════════
 
             Item { Layout.preferredHeight: Theme.spL }
         }

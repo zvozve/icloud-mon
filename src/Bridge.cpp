@@ -765,15 +765,14 @@ void Bridge::refreshCategories()
     if (ms > 50)
         log::warn(QStringLiteral("[PERF] 四类状态读取偏慢 %1ms").arg(ms));
 
-    // 四类状态变化时记一行 —— 这是看不到界面时验证数据链路的唯一手段
+    // 四类状态变化时记一行 —— 这是看不到界面时验证数据链路的唯一手段。
+    // (P13: 启用/手动状态已随概念删除, 签名只记类别本身是否读到数据)
     QString sig;
     for (const CategoryStatus &c : m_categories) {
-        sig += QStringLiteral("%1=%2(%3) ")
+        sig += QStringLiteral("%1=%2 ")
                    .arg(c.key,
-                        c.enabled ? QStringLiteral("启用")
-                                  : QStringLiteral("未启用"),
-                        c.userSet ? QStringLiteral("手动")
-                                  : QStringLiteral("自动"));
+                        c.hasData ? QStringLiteral("有数据")
+                                  : QStringLiteral("无数据"));
     }
     if (sig != m_lastCatSig) {
         m_lastCatSig = sig;
@@ -802,10 +801,6 @@ QVariantList Bridge::categories() const
         m.insert(QStringLiteral("key"),      c.key);
         m.insert(QStringLiteral("name"),     c.name);
         m.insert(QStringLiteral("summary"),  c.summary);
-        m.insert(QStringLiteral("enabled"),  c.enabled);
-        m.insert(QStringLiteral("userSet"),  c.userSet);
-        m.insert(QStringLiteral("autoOn"),   c.autoOn);
-        m.insert(QStringLiteral("autoWhy"),  c.autoWhy);
         m.insert(QStringLiteral("hasData"),  c.hasData);
         m.insert(QStringLiteral("note"),     c.note);
         m.insert(QStringLiteral("details"),  det);
@@ -817,37 +812,13 @@ QVariantList Bridge::categories() const
     return out;
 }
 
-void Bridge::setCategoryEnabled(const QString &key, bool on)
-{
-    IcloudCategories::setUserValue(key, on);
-    for (CategoryStatus &c : m_categories) {
-        if (c.key == key) {
-            c.userSet = true;
-            c.enabled = on;
-        }
-    }
-    emit categoriesChanged();
-}
-
-void Bridge::clearCategoryEnabled(const QString &key)
-{
-    IcloudCategories::clearUserValue(key);
-    for (CategoryStatus &c : m_categories) {
-        if (c.key == key) {
-            c.userSet = false;
-            c.enabled = c.autoOn;   // 回退到自动检测
-        }
-    }
-    emit categoriesChanged();
-}
-
-// ── 侧边栏顺序 / 默认启动页 ───────────────────────────────────────
+// ── 侧边栏顺序 ───────────────────────────────────────────────
 QString Bridge::categoryName(const QString &key) const
 {
     for (const CategoryStatus &c : m_categories)
         if (c.key == key)
             return c.name;
-    // 还没采到数据时的兜底, 保证顺序设置界面不会显示成 "drive"
+    // 还没采到数据时的兜底, 保证侧边栏悬停提示不会显示成 "drive"
     if (key == QStringLiteral("drive"))     return QStringLiteral("云盘");
     if (key == QStringLiteral("photos"))    return QStringLiteral("相册");
     if (key == QStringLiteral("passwords")) return QStringLiteral("密码");
@@ -869,15 +840,8 @@ void Bridge::loadNavSettings()
         if (!order.contains(k))
             order << k;
     m_navOrder = order;
-
-    static const QStringList pages = {
-        QStringLiteral("home"),      QStringLiteral("drive"),
-        QStringLiteral("photos"),    QStringLiteral("passwords"),
-        QStringLiteral("bookmarks"), QStringLiteral("settings")
-    };
-    const QString dp =
-        s.value(QStringLiteral("nav/defaultPage")).toString();
-    m_defaultPage = pages.contains(dp) ? dp : QStringLiteral("home");
+    // P13: "默认启动页"(nav/defaultPage)不再读取 —— 该设置项已随
+    //      设置页模块删除, 启动固定打开首页, 旧键值留在注册表里无害。
 }
 
 void Bridge::saveNavOrder()
@@ -996,31 +960,6 @@ void Bridge::moveCategoryTo(const QString &key, int toIndex)
                         .arg(categoryName(key))
                         .arg(from + 1).arg(toIndex + 1));
     emit navOrderChanged();
-}
-
-void Bridge::resetNavOrder()
-{
-    m_navOrder = categoryKeys();
-    saveNavOrder();
-    log::userAction(QStringLiteral("侧边栏顺序已恢复默认"));
-    emit navOrderChanged();
-}
-
-void Bridge::setDefaultPage(const QString &p)
-{
-    static const QStringList pages = {
-        QStringLiteral("home"),      QStringLiteral("drive"),
-        QStringLiteral("photos"),    QStringLiteral("passwords"),
-        QStringLiteral("bookmarks"), QStringLiteral("settings")
-    };
-    if (!pages.contains(p))
-        return;
-    m_defaultPage = p;
-    QSettings s = paths::userSettings();
-    s.setValue(QStringLiteral("nav/defaultPage"), p);
-    s.sync();
-    log::userAction(QStringLiteral("默认启动页 -> %1").arg(p));
-    emit settingsChanged();
 }
 
 // ── getter 实现 ───────────────────────────────────────────────────

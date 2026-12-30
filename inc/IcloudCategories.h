@@ -8,15 +8,14 @@
 //      相册  : LocalCache/Roaming/Apple Computer/MediaStream/local.db
 //    以及各类的 UWP 后台任务开关(注册表 StartupTask\State)
 //
-//  ⚠ 关于"是否启用"的重要说明:
-//    注册表的 StartupTask\State(2=启用 0=未启用) 只对**云盘和相册**与
-//    iCloud 设置界面吻合(实测核对过)。密码和书签对不上:
-//      密码: State=0 但设置界面显示 On
-//      书签: 根本没有对应的 StartupTask
-//    真正的开关存在 Settings/settings.dat 里, 而那个文件被 iCloudHome
-//    独占锁定(复制和读取都失败, Device or resource busy), 拿不到权威值。
-//    所以本模块只把自动检测结果当作**参考值**输出(autoOn/autoWhy),
-//    最终生效值由用户在设置页手动指定(enabled), 绝不假装检测准确。
+//  ⚠ 关于"是否启用": P13 起这个概念已彻底移除。
+//    历史背景: 注册表 StartupTask\State(2=启用 0=未启用) 只对云盘和
+//    相册与 iCloud 设置界面吻合, 密码/书签对不上(真正的开关存在被
+//    iCloud 独占锁定的 settings.dat 里, 拿不到权威值), 于是曾设计过
+//    "自动检测仅供参考 + 设置页手动指定"的双轨机制。实践证明用户
+//    根本不想管理这件事(四类常年全开), 手动开关只会造成困惑,
+//    随 P13 整个删除: 四类一律按"可用"对待, 没有启用/未启用之分,
+//    自动检测(StartupTask/State)也一并不再读取。
 // ======================================================================
 #ifndef ICLOUDCATEGORIES_H
 #define ICLOUDCATEGORIES_H
@@ -39,14 +38,6 @@ struct CategoryStatus
 {
     QString key;          // "drive" | "photos" | "passwords" | "bookmarks"
     QString name;         // 云盘 / 相册 / 密码 / 书签
-
-    // 自动检测(仅作参考值显示)
-    bool    autoOn = false;
-    QString autoWhy;      // 检测依据, 显示给用户便于纠错
-
-    // 生效值 = 用户手动指定优先, 否则用自动检测
-    bool    enabled = false;
-    bool    userSet = false;   // 用户是否手动设过
 
     bool    hasData = false;   // 是否读到了真实数据
     QString summary;           // 首页卡片上的一句话
@@ -73,12 +64,6 @@ class IcloudCategories
 public:
     // 读四类的当前状态。云盘复用已采样的 Snapshot, 其余三类读各自的库。
     static QVector<CategoryStatus> readAll(const Snapshot &snap);
-
-    // 用户手动指定的启用状态(存在 HKCU\Software\iCloudMon\iCloudMon)
-    static bool hasUserValue(const QString &key);
-    static bool userValue(const QString &key);        // 无值时返回 false
-    static void setUserValue(const QString &key, bool on);
-    static void clearUserValue(const QString &key);
 
 private:
     static CategoryStatus readDrive(const Snapshot &snap);

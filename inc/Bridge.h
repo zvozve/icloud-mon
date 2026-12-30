@@ -440,32 +440,28 @@ public:
     Q_INVOKABLE void resetDriveRoot();
 
     // ── 四类同步 (云盘/相册/密码/书签) ──
-    // 每个元素是 map: key name summary enabled userSet autoOn autoWhy
-    //                 hasData note details[{label,value}]
+    // 每个元素是 map: key name summary
+    //                 hasData note details[{label,value}] coreNum coreLabel
+    // P13: enabled/userSet/autoOn/autoWhy 已随"启用状态"概念一并删除,
+    //      四类一律按可用对待(见 IcloudCategories.h 头部说明)。
     Q_PROPERTY(QVariantList categories READ categories NOTIFY categoriesChanged)
-    // 手动指定某类是否启用(覆盖自动检测)。自动检测对密码/书签不可靠,
-    // 详见 IcloudCategories.h。
-    Q_INVOKABLE void setCategoryEnabled(const QString &key, bool on);
-    // 清除手动设置, 回退到自动检测
-    Q_INVOKABLE void clearCategoryEnabled(const QString &key);
 
-    // ── 侧边栏顺序 / 默认启动页 ──
+    // ── 侧边栏顺序 ──
     // 首页固定最前、设置固定最后, 中间四类可调序。
+    // (P13: "默认启动页"随设置页模块删除, 启动固定打开首页;
+    //  resetNavOrder 恢复默认顺序按钮也随模块删除, 排序只能拖动调。)
     Q_PROPERTY(QStringList navOrder READ navOrder NOTIFY navOrderChanged)
     Q_INVOKABLE void moveCategory(const QString &key, int delta);
     // 拖拽排序: 把 key 移到 toIndex 位置(供 ListView 拖放调用)。
     // 与 moveCategory 的区别: 后者是"上移/下移一格", 这个是"移到指定位",
     // 拖动一次可能跨多项。
     Q_INVOKABLE void moveCategoryTo(const QString &key, int toIndex);
-    Q_INVOKABLE void resetNavOrder();
     // 打开 iCloud 回收站目录(<同步根>/.Trash) 与系统回收站。
     // 这是**看**, 不是改 —— 删除动作一律不在本程序里做。
     Q_INVOKABLE void openCloudTrash();
     Q_INVOKABLE void openSystemTrash();
-    // 显示名(供顺序设置界面显示"云盘"而不是"drive")
+    // 显示名(供侧边栏 ToolTip 等显示"云盘"而不是"drive")
     Q_INVOKABLE QString categoryName(const QString &key) const;
-    Q_PROPERTY(QString defaultPage READ defaultPage WRITE setDefaultPage
-                   NOTIFY settingsChanged)
 
     // ── getter ──
     QString stateName() const;
@@ -545,13 +541,12 @@ public:
     // 四类状态(每次采样刷新)
     QVector<CategoryStatus> m_categories;
     QStringList m_navOrder;
-    QString     m_defaultPage;
     // 类别刷新计数: 三类外部库较重, 每 3 个采样才刷一次
     int         m_catTick = 0;
     // 上一次的四类状态签名, 只在变化时记日志
     QString     m_lastCatSig;
     void refreshCategories();
-    // 从 QSettings 读回顺序与默认页; 顺带剔除已不存在的 key
+    // 从 QSettings 读回顺序; 顺带剔除已不存在的 key
     void loadNavSettings();
     void saveNavOrder();
     // 从 QSettings 读回窗口行为类设置(关闭按钮行为等)
@@ -578,8 +573,6 @@ public:
 
     QVariantList categories() const;
     QStringList  navOrder() const { return m_navOrder; }
-    QString      defaultPage() const { return m_defaultPage; }
-    void         setDefaultPage(const QString &p);
 
 signals:
     void snapshotChanged();

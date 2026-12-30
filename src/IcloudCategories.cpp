@@ -5,7 +5,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
-#include <QSettings>
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
@@ -114,30 +113,6 @@ int scalar(QSqlDatabase &db, const QString &sql, QString *err)
     return q.value(0).toInt();
 }
 
-// 读 UWP 后台任务的 State。exists=false 表示没有这个任务项。
-int startupTaskState(const QString &task, bool *exists)
-{
-    QSettings reg(paths::startupTaskRoot(), QSettings::NativeFormat);
-    const QString k = task + QStringLiteral("/State");
-    if (!reg.contains(k)) {
-        if (exists)
-            *exists = false;
-        return -1;
-    }
-    if (exists)
-        *exists = true;
-    return reg.value(k).toInt();
-}
-
-QString taskDesc(const QString &task)
-{
-    bool ex = false;
-    const int st = startupTaskState(task, &ex);
-    if (!ex)
-        return QStringLiteral("无对应后台任务");
-    return QStringLiteral("后台任务 State=%1（2=启用 0=未启用）").arg(st);
-}
-
 // 目录里的文件数(只数一层)
 int countFiles(const QString &dir)
 {
@@ -149,69 +124,28 @@ int countFiles(const QString &dir)
 
 }  // namespace
 
-// ══════════════════════════════════════════════════════════════════
-//  用户手动指定的启用状态
-// ══════════════════════════════════════════════════════════════════
-namespace {
-QString userKey(const QString &key)
-{
-    return QStringLiteral("cat_%1_enabled").arg(key);
-}
-}  // namespace
-
-bool IcloudCategories::hasUserValue(const QString &key)
-{
-    QSettings s = paths::userSettings();
-    return s.contains(userKey(key));
-}
-
-bool IcloudCategories::userValue(const QString &key)
-{
-    QSettings s = paths::userSettings();
-    return s.value(userKey(key), false).toBool();
-}
-
-void IcloudCategories::setUserValue(const QString &key, bool on)
-{
-    QSettings s = paths::userSettings();
-    s.setValue(userKey(key), on);
-    s.sync();
-    log::userAction(QStringLiteral("设置 %1 启用状态=%2")
-                        .arg(key, on ? QStringLiteral("启用")
-                                     : QStringLiteral("未启用")));
-}
-
-void IcloudCategories::clearUserValue(const QString &key)
-{
-    QSettings s = paths::userSettings();
-    s.remove(userKey(key));
-    s.sync();
-    log::userAction(QStringLiteral("清除 %1 的手动启用设置(回退自动检测)")
-                        .arg(key));
-}
-
-// ══════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════
 //  四类读取
-// ══════════════════════════════════════════════════════════════════
+//
+//  P13: "是否启用"概念已删除(见 IcloudCategories.h 头部说明)。
+//  原来这里每类还会读注册表 StartupTask\State 当"自动检测参考值"
+//  并输出"后台任务"明细行 —— 那套机制只对云盘/相册可靠, 密码/书签
+//  检测不出且用户不想管理, 随整个启用概念一并移除(含 startupTaskState/
+//  taskDesc 两个辅助函数与用户手动值存取四个静态接口)。
+// ════════════════════════════════════════════════════════════════
 CategoryStatus IcloudCategories::readDrive(const Snapshot &snap)
 {
     CategoryStatus c;
     c.key  = QStringLiteral("drive");
     c.name = QStringLiteral("云盘");
 
-    bool ex = false;
-    const int st = startupTaskState(QStringLiteral("iCloudDriveStartupTask"), &ex);
-    c.autoOn  = ex && st == 2;
-    c.autoWhy = taskDesc(QStringLiteral("iCloudDriveStartupTask"));
-
     c.hasData = snap.dbOk;
     if (!snap.dbOk) {
         c.summary = snap.stateDetail().isEmpty()
                         ? QStringLiteral("数据库不可读")
                         : snap.stateDetail();
-        c.note = QStringLiteral("iCloudDrive.db 不可读, 仅能显示后台任务状态。");
+        c.note = QStringLiteral("iCloudDrive.db 不可读, 暂时拿不到同步明细。");
         c.coreNum = QStringLiteral("—");
-        c.details.append({ QStringLiteral("后台任务"), c.autoWhy });
         return c;
     }
 
@@ -259,7 +193,6 @@ CategoryStatus IcloudCategories::readDrive(const Snapshot &snap)
                            .arg(snap.inSync ? QStringLiteral("已追平")
                                             : QStringLiteral("未追平"))
                            .arg(snap.unapplied) });
-    c.details.append({ QStringLiteral("后台任务"), c.autoWhy });
 
     c.note = QStringLiteral("云盘的全部计数都来自 iCloudDrive.db, 是真实值。");
     return c;
@@ -270,11 +203,6 @@ CategoryStatus IcloudCategories::readPhotos()
     CategoryStatus c;
     c.key  = QStringLiteral("photos");
     c.name = QStringLiteral("相册");
-
-    bool ex = false;
-    const int st = startupTaskState(QStringLiteral("iCloudPhotosStartupTask"), &ex);
-    c.autoOn  = ex && st == 2;
-    c.autoWhy = taskDesc(QStringLiteral("iCloudPhotosStartupTask"));
 
     // 媒体流库
     QString err;
@@ -313,7 +241,6 @@ CategoryStatus IcloudCategories::readPhotos()
                            .arg(thumbsLo < 0 ? QStringLiteral("无")
                                              : QString::number(thumbsLo)) });
     c.details.append({ QStringLiteral("媒体流库"), paths::mediaStreamDb() });
-    c.details.append({ QStringLiteral("后台任务"), c.autoWhy });
     if (m.ok == false && !err.isEmpty())
         c.details.append({ QStringLiteral("读取媒体流库"), err });
 
@@ -341,11 +268,6 @@ CategoryStatus IcloudCategories::readPasswords()
     c.key  = QStringLiteral("passwords");
     c.name = QStringLiteral("密码");
 
-    bool ex = false;
-    const int st = startupTaskState(QStringLiteral("iCloudCKKSStartupTask"), &ex);
-    c.autoOn  = ex && st == 2;
-    c.autoWhy = taskDesc(QStringLiteral("iCloudCKKSStartupTask"));
-
     QString err;
     StagedDb k = openStaged(paths::keychainDb(), QStringLiteral("kc"), &err);
     int nInet = -1, nGenp = -1, nKeys = -1;
@@ -369,7 +291,6 @@ CategoryStatus IcloudCategories::readPasswords()
                        nKeys < 0 ? QStringLiteral("读取失败")
                                  : QStringLiteral("%1 条").arg(nKeys) });
     c.details.append({ QStringLiteral("钥匙串库"), paths::keychainDb() });
-    c.details.append({ QStringLiteral("后台任务"), c.autoWhy });
     if (!k.ok && !err.isEmpty() && err != QStringLiteral("文件不存在"))
         c.details.append({ QStringLiteral("读取钥匙串库"), err });
 
@@ -384,11 +305,8 @@ CategoryStatus IcloudCategories::readPasswords()
         c.coreLabel = QStringLiteral("条密码");
     }
 
-    // 这一条很重要: 自动检测在这里是**不可靠的**, 明确说出来
     c.note = QStringLiteral(
-        "注意: 密码的自动检测不可靠 —— 后台任务 State 实测与 iCloud 设置界面"
-        "不符（State=0 但界面显示已开启）。请以手动指定为准。"
-        "iCloud 也未暴露密码的同步计数, 这里只统计本地钥匙串条目数。");
+        "iCloud 未暴露密码的同步计数, 这里只统计本地钥匙串条目数。");
     return c;
 }
 
@@ -397,12 +315,6 @@ CategoryStatus IcloudCategories::readBookmarks()
     CategoryStatus c;
     c.key  = QStringLiteral("bookmarks");
     c.name = QStringLiteral("书签");
-
-    // 书签压根没有对应的 StartupTask
-    bool ex = false;
-    startupTaskState(QStringLiteral("iCloudBookmarksStartupTask"), &ex);
-    c.autoOn  = false;
-    c.autoWhy = QStringLiteral("无对应后台任务（iCloud 没给书签建 StartupTask）");
 
     QString err;
     StagedDb b = openStaged(paths::bookmarksDb(), QStringLiteral("bm"), &err);
@@ -434,7 +346,6 @@ CategoryStatus IcloudCategories::readBookmarks()
                        nZone < 0 ? QStringLiteral("读取失败")
                                  : QStringLiteral("%1 个").arg(nZone) });
     c.details.append({ QStringLiteral("书签库"), paths::bookmarksDb() });
-    c.details.append({ QStringLiteral("后台任务"), c.autoWhy });
     if (!b.ok && !err.isEmpty() && err != QStringLiteral("文件不存在"))
         c.details.append({ QStringLiteral("读取书签库"), err });
 
@@ -450,8 +361,7 @@ CategoryStatus IcloudCategories::readBookmarks()
     }
 
     c.note = QStringLiteral(
-        "注意: 书签没有对应的后台任务开关, 自动检测无法判断是否启用, "
-        "请以手动指定为准。以上数字来自 ChromeBookmarks.db, 是真实记录数。");
+        "注意: 以上数字来自 ChromeBookmarks.db, 是真实记录数。");
     return c;
 }
 
@@ -462,12 +372,6 @@ QVector<CategoryStatus> IcloudCategories::readAll(const Snapshot &snap)
     v.append(readPhotos());
     v.append(readPasswords());
     v.append(readBookmarks());
-
-    // 生效值: 用户手动指定优先
-    for (CategoryStatus &c : v) {
-        c.userSet = hasUserValue(c.key);
-        c.enabled = c.userSet ? userValue(c.key) : c.autoOn;
-    }
     return v;
 }
 

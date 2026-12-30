@@ -1,14 +1,17 @@
 // ======================================================================
 //  HomePage.qml  -  首页 (P5 仪表盘)
 //
-//  回答一个问题: 四类同步各自开着吗、各自的核心数字是多少。
+//  回答一个问题: 四类同步各自的核心数字是多少。
 //
 //  P5 按 6.2 改:
 //    - 控制面板收成**一行**(状态 + 开关 + 版本): 采样时刻/刷新在顶栏(P2),
 //      游标在云盘 hero(P3), 进程也移入云盘 hero —— 入口页不再当控制台。
 //    - 类别卡 2×2 网格: 每卡一个核心数字(Bridge.categories 的 coreNum,
-//      来自现有统计, 不新增查询), 未启用卡灰化显示, 与侧边栏一致。
+//      来自现有统计, 不新增查询)。
 //    - "点卡片进入..."教学文案删除(H3): 改为卡片悬停 ToolTip。
+//  P13: 类别不再有启用/未启用之分 —— 原未启用卡的灰化(opacity 0.55)与
+//  "未启用"角标随概念删除, 状态灯失去语义一并移除; 无数据时核心数字
+//  位置显示"无数据"。
 // ======================================================================
 import QtQuick 2.15
 import QtQuick.Controls 2.15
@@ -17,9 +20,7 @@ import QtQuick.Layouts 1.15
 Item {
     id: page
 
-    // P5: 四类全部显示(2×2 网格), 未启用的灰化 + 角标, 与侧边栏一致 ——
-    // 不再"直接消失": 入口页就该给出全部四类的结论, 关掉的那类也要能
-    // 一眼看到"它现在是关的"。
+    // P5: 四类全部显示(2×2 网格)。P13 起没有启用/未启用之分。
     readonly property var allCats: Bridge.categories
 
     Flickable {
@@ -144,9 +145,6 @@ Item {
                         id: card
                         required property var modelData
 
-                        // 注意: 不要把这个属性叫 "on" —— 会和 onXxx 信号处理器
-                        // 的语法前缀擦边, 叫 isOn 更稳。
-                        readonly property bool isOn: modelData.enabled === true
                         // C++ 侧 coreNum 缺省时(undefined)按无数字处理
                         readonly property bool hasCore:
                             modelData.coreNum !== undefined
@@ -165,48 +163,24 @@ Item {
                         radius: Theme.radius
                         border.width: 1
                         border.color: cardArea.containsMouse ? Theme.info
-                                                             : (isOn ? Theme.border : Theme.borderHi)
+                                                             : Theme.border
                         Behavior on border.color { ColorAnimation { duration: Theme.durHover } }
-                        // 未启用整体压暗, 和启用的一眼区分
-                        opacity: isOn ? 1.0 : 0.55
-                        Behavior on opacity { NumberAnimation { duration: Theme.durColor } }
 
                         ColumnLayout {
                             anchors.fill: parent
                             anchors.margins: Theme.spL
                             spacing: 4
 
-                            // ── 状态行 ──
+                            // ── 标题行 ──
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: 8
 
-                                StatusDot {
-                                    size: Theme.dotLg
-                                    dotColor: card.isOn ? Theme.ok : Theme.textLo
-                                    Layout.alignment: Qt.AlignVCenter
-                                }
                                 Label {
                                     text: card.modelData.name
-                                    color: card.isOn ? Theme.textHi : Theme.textMid
+                                    color: Theme.textHi
                                     font.pixelSize: Theme.fsTitle
                                     font.bold: true
-                                }
-                                // 未启用角标
-                                Rectangle {
-                                    visible: !card.isOn
-                                    Layout.alignment: Qt.AlignVCenter
-                                    width: 52; height: 18
-                                    radius: Theme.radiusPill
-                                    color: Theme.bgInput
-                                    border.color: Theme.borderHi
-                                    border.width: 1
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "未启用"
-                                        color: Theme.textLo
-                                        font.pixelSize: Theme.fsTiny
-                                    }
                                 }
                                 Item { Layout.fillWidth: true }
                                 Label {
@@ -223,23 +197,20 @@ Item {
                                 spacing: 6
 
                                 Label {
-                                    // 启用: 核心数字(千分位, C++ 已格式化)
-                                    // 未启用/无数据: 不硬造数字, 直接说状态。
+                                    // 核心数字(千分位, C++ 已格式化);
+                                    // 无数据时不硬造数字, 直接说状态。
                                     // ★ 别用"—"这类符号: 在部分字体回退下会被
                                     //   渲染成实心竖条(实测), 文字说明最稳。
-                                    text: card.isOn && card.hasCore
-                                          ? card.modelData.coreNum
-                                          : (card.isOn ? "无数据" : "未启用")
-                                    color: card.isOn && card.hasCore ? Theme.textHi
-                                                                     : Theme.textLo
-                                    font.pixelSize: card.isOn && card.hasCore
-                                                    ? Theme.fsHuge : Theme.fsTitle
+                                    text: card.hasCore ? card.modelData.coreNum
+                                                       : "无数据"
+                                    color: card.hasCore ? Theme.textHi : Theme.textLo
+                                    font.pixelSize: card.hasCore ? Theme.fsHuge
+                                                                 : Theme.fsTitle
                                     font.bold: true
-                                    font.family: card.isOn && card.hasCore
-                                                 ? "Consolas, monospace" : ""
+                                    font.family: card.hasCore ? "Consolas, monospace" : ""
                                 }
                                 Label {
-                                    visible: card.isOn && card.hasCore
+                                    visible: card.hasCore
                                     text: card.modelData.coreLabel !== undefined
                                           ? card.modelData.coreLabel : ""
                                     color: Theme.textLo
@@ -260,11 +231,8 @@ Item {
 
                         // H3: 教学文案移入悬停提示
                         ToolTip.visible: cardArea.containsMouse
-                        ToolTip.text: card.isOn
-                                      ? ("进入「" + card.modelData.name
-                                         + "」页看明细\n" + card.modelData.summary)
-                                      : ("「" + card.modelData.name
-                                         + "」当前未启用, 页面为只读快照\n可在设置 → 导航与类别里开启")
+                        ToolTip.text: "进入「" + card.modelData.name
+                                      + "」页看明细\n" + card.modelData.summary
                         ToolTip.delay: 500
 
                         MouseArea {

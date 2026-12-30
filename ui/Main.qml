@@ -13,11 +13,11 @@
 //  └──────────┴──────────────────────────────────────┘
 //
 //  · 首页固定最前、设置固定最后, 中间四类顺序由 Bridge.navOrder 决定
-//    (可在设置页调整, 存 QSettings)
+//    (在侧边栏按住拖动排序, 存 QSettings)
 //  · 用 StackLayout 而不是 Loader: StackLayout 的子项顺序固定, 侧边栏换序
 //    只影响导航显示, 不用重算索引映射, 简单且不会出错
-//  · 默认启动页来自 Bridge.defaultPage, 只在启动时取一次
-//    (不做成绑定, 否则用户一改设置当前页就被拽走)
+//  · P13: 「默认启动页」已删, 启动固定打开首页; 类别也无启用/未启用
+//    之分(P13 概念删除, 四类一律可点)
 // ======================================================================
 import QtQuick 2.15
 import QtQuick.Controls 2.15
@@ -64,8 +64,7 @@ ApplicationWindow {
     property string currentKey: "home"
 
     // 当前页面的中文名, 给顶栏与窗口标题共用。
-    // 从 Bridge.categories 取(它同时是侧边栏的数据源), 所以未启用的
-    // 类别被隐藏时这里也拿不到名字, 不会出现"显示着书签但侧边栏没有书签"。
+    // 从 Bridge.categories 取(它同时是侧边栏的数据源)。
     readonly property string pageTitle: {
         switch (currentKey) {
         case "home":      return "首页"
@@ -78,14 +77,15 @@ ApplicationWindow {
         return ""
     }
 
-    // 启动时按用户设置的默认启动页定位, 并把持久化的主题模式同步给 Theme。
+    // 启动时把持久化的主题模式同步给 Theme。
     //
     // ★ 主题模式为什么在这里转一手: Theme 是 QML 单例, 由引擎创建,
     //   不保证能解析到主窗口的 context property(Bridge)。显式把值赋给
     //   Theme.mode 最稳; 后续设置页改动由下面的 Connections 跟着同步。
+    // ★ P13: 启动页固定首页(currentKey 初值), 原来的
+    //   "currentKey = Bridge.defaultPage"随默认启动页设置一并删除。
     Component.onCompleted: {
         Theme.mode = Bridge.themeMode
-        currentKey = Bridge.defaultPage
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -123,27 +123,13 @@ ApplicationWindow {
         }
     }
 
-    // ── 侧边栏顺序 = 用户排序的全量类别(含未启用) ──
-    //
-    // P2 起未启用类别**灰化显示**, 不再从侧边栏消失:
-    //   消失时用户会以为"这个功能没有 / 被删掉了", 灰化 + 尾部"未启用"
-    //   角标才说明"有, 只是没开"; 要不要开由设置页的分类开关决定。
-    // 侧边栏因此不再做二次过滤, 直接跟 navOrder。
+    // ── 侧边栏顺序 = 全量类别 ──
+    // P13: 类别不再有启用/未启用之分(概念已删, 见 IcloudCategories.h),
+    // 侧边栏四类永远正常显示、永远可点, 无灰化/角标。
     readonly property var navKeys: Bridge.navOrder
 
-    // 类别 key 是否启用。尚未采样到(categories 为空)时按启用处理,
-    // 避免启动瞬间侧边栏全灰。
-    function catEnabled(k) {
-        var cats = Bridge.categories
-        for (var i = 0; i < cats.length; ++i)
-            if (cats[i].key === k)
-                return cats[i].enabled === true
-        return true
-    }
-
-    // 注: 原来这里有一条"当前页被隐藏就退回首页"的回退。P2 之后未启用
-    // 类别只是灰化、页面仍然打得开, 回退逻辑反而会把用户从正在看的页面
-    // 拽走, 所以随灰化一起删掉了。
+    // 注: 原来这里有 catEnabled(k) 和一段"未启用类别灰化"的说明(P2 加的),
+    // 随启用概念一并删除。
 
     // 类别 key -> 图标种类
     function iconFor(k) {
@@ -312,10 +298,9 @@ ApplicationWindow {
                     onActivated: win.currentKey = "home"
                 }
 
-                // ── 中间四类(顺序可调, 未启用的灰化显示) ──
+                // ── 中间四类(顺序可调) ──
                 // P6: 直接在侧边栏按住上下拖动排序(原设置页排序区已删)。
-                // 落点用位移量折算, 提交走 Bridge.moveCategoryTo(不变),
-                // 未启用的灰化项同样可拖 —— 排序与启用是两件独立的事。
+                // 落点用位移量折算, 提交走 Bridge.moveCategoryTo(不变)。
                 Repeater {
                     model: win.navKeys
 
@@ -329,9 +314,6 @@ ApplicationWindow {
                         icon: win.iconFor(modelData)
                         collapsed: true
                         selected: win.currentKey === modelData
-                        // 未启用类: 灰化 + 角标; 告警开关关掉后仍然能点进去看快照
-                        dimmed: !win.catEnabled(modelData)
-                        badgeText: dimmed ? "未启用" : ""
                         // 活动点: 该类有任务在跑时亮。目前只有云盘有队列;
                         // 其余类别没有"正在处理的项"这种概念, 恒为 false。
                         activity: modelData === "drive" && Bridge.busy
