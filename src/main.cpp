@@ -42,6 +42,7 @@
 #include <QSqlQuery>
 #include <QStringList>
 #include <QSystemTrayIcon>
+#include <QThread>
 #include <QTimer>
 
 #include "Bridge.h"
@@ -677,8 +678,8 @@ int main(int argc, char *argv[])
     //  socket 名字带用户名: 同一台机器上多个用户各跑一份互不干扰。
     // ★ 名字里曾带 zvozve(作者标识), 换掉 —— 单实例名是运行时命名空间,
     //   别人 fork 后应各用各的名字, 不该跟着作者的 handle 走。
-    const QString sockName =
-        QStringLiteral("iCloudMon-") + qEnvironmentVariable("USERNAME");
+    const QString userName = qEnvironmentVariable("USERNAME");
+    const QString sockName = QStringLiteral("iCloudMon-") + userName;
     QLocalSocket probe;
     probe.connectToServer(sockName);
     if (probe.waitForConnected(300)) {
@@ -690,14 +691,96 @@ int main(int argc, char *argv[])
         // 日志收尾由 main 开头的 LogShutdownGuard 统一负责, 这里直接返回
         return 0;                    // 已有实例负责显示, 本进程不建窗口
     }
+
+    // ══════════════════════════════════════════════════════════════
+    //  第二道闸: 会话级命名互斥体(P10)
+    //
+    //  命名管道方案实测有一个偶发的洞: 已有实例在听, 后启实例探活却
+    //  扑空、listen 反而成功 —— 双实例并存(双托盘/双轮询, 复现于
+    //  2026-12-30 13:24:56, 根因未定, 疑似安全软件干扰管道连接)。
+    //  互斥体由**内核**保证同一会话内严格唯一(竞速时只有一个进程
+    //  拿得到), 与管道方案互相补位:
+    //     · 探活连上  -> 走上面的"唤起并退出"(跨会话也靠它);
+    //     · 探活扑空、但互斥体已被占 -> 有实例活着只是管道没应答:
+    //       重试探活, 连上就唤起退出; 连不上宁可退出也不双开;
+    //     · 互斥体拿到 -> 才继续走 listen。
+    //  首个实例崩溃/被强杀时内核自动释放互斥体, 不留任何死状态 ——
+    //  这也是互斥体比"锁文件"可靠的原因。
+    //  "Local\\ 前缀 = 每个登录会话独立命名空间; 双用户各开一份不受影响。
+    //  拿到后故意持有到进程退出(不主动 Release), 由内核随句柄回收。
+    // ══════════════════════════════════════════════════════════════
+    HANDLE singleMutex = CreateMutexW(nullptr, TRUE,
+        (QStringLiteral("Local\\iCloudMon-") + userName).toStdWString().c_str());
+    if (!singleMutex) {
+        // CreateMutex 本身失败(极端权限问题): 记一条, 退回纯管道方案
+        icloud::log::warn(QStringLiteral(
+            "[RUN] 单实例互斥体创建失败(err=%1), 退回仅管道判定")
+                              .arg(int(GetLastError())));
+    } else if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        // 互斥体已存在 => 已有实例活着(可能刚启动, 管道还没应答上)
+        for (int i = 0; i < 8; ++i) {
+            if (probe.state() != QLocalSocket::UnconnectedState)
+                probe.abort();
+            probe.connectToServer(sockName);
+            if (probe.waitForConnected(300))
+                break;
+            QThread::msleep(150);
+        }
+        if (probe.state() == QLocalSocket::ConnectedState) {
+            probe.write("show");
+            probe.flush();
+            probe.waitForBytesWritten(300);
+            icloud::log::info(QStringLiteral(
+                "[RUN] 互斥体判定已有实例, 已请求激活它并退出本次启动"));
+            return 0;
+        }
+        icloud::log::warn(QStringLiteral(
+            "[RUN] 互斥体被占但管道始终无法连接, 为防止多实例退出"));
+        return 1;
+    }
+
     // 上次崩溃/被强杀会留下失效 socket, 不清掉 listen 会 AddressInUse 失败
     QLocalServer::removeServer(sockName);
     auto *instanceServer = new QLocalServer(&app);
     if (!instanceServer->listen(sockName)) {
-        // listen 失败不至于致命(退化成可多开), 只记一条便于事后判断
-        icloud::log::warn(QStringLiteral("[RUN] 单实例服务监听失败(%1), "
-                                          "可能允许重复运行")
-                              .arg(int(instanceServer->serverError())));
+        // ★ P10 单例收口: 监听失败绝不能"只警告然后继续"。
+        //   两条成因, 都不允许本进程继续跑:
+        //     ① 两实例同时启动竞速: 双方探活都扑空(对方还没 listen),
+        //        输家 listen 必然 AddressInUse —— 继续跑就是双托盘、
+        //        双份数据库轮询/复制(旧注释里写的"退化成可多开"就是这个坑);
+        //     ② 命名管道被别的进程占着 —— 名字是 iCloudMon-<用户>, 占用者
+        //        只能是本程序的另一个实例。
+        //   (Windows 的命名管道随属主进程消亡, 没有"残留失效套接字"一说,
+        //    所以这里可以直接当"已有实例"处理; removeServer 是给 Unix 域
+        //    套接字留的, 在 Windows 上是空操作。)
+        //
+        //   正确做法: 再探一次。刚赢的实例可能尚未进入 accept 就绪, 短重试
+        //   几轮; 连得上 -> 唤起已有实例、本进程退出(和首次探活命中同路径);
+        //   连不上(理论仅剩权限异常等怪状态) -> 记日志后退出 ——
+        //   宁可不启动, 也不开双实例。
+        for (int i = 0; i < 5; ++i) {
+            if (probe.state() != QLocalSocket::UnconnectedState)
+                probe.abort();
+            probe.connectToServer(sockName);
+            if (probe.waitForConnected(300))
+                break;
+            QThread::msleep(150);
+        }
+        if (probe.state() == QLocalSocket::ConnectedState) {
+            probe.write("show");
+            probe.flush();
+            probe.waitForBytesWritten(300);
+            icloud::log::info(QStringLiteral(
+                "[RUN] 监听失败但探到已有实例(启动竞速输家), 已请求激活它"
+                "并退出本次启动"));
+            return 0;                    // 已有实例负责显示, 本进程不建窗口
+        }
+        icloud::log::warn(QStringLiteral(
+            "[RUN] 单实例服务监听失败且无法连接已有实例(err=%1, %2), "
+            "为防止多实例退出")
+                              .arg(int(instanceServer->serverError()))
+                              .arg(instanceServer->errorString()));
+        return 1;
     }
 
     // 窗口图标 = 任务栏 / Alt-Tab 上显示的图标。
