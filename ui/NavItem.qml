@@ -27,6 +27,30 @@ Rectangle {
     property string badgeText: ""
     signal activated()
 
+    // ── 侧边栏拖动排序(P6, 替代设置页的排序区) ──
+    // reorderable: 该项是否可拖动重排(仅中间四类; 首页/设置固定)。
+    // navIndex:    在 navOrder 里的行号(位移折算落点用)。
+    // navCount:    可排序项总数(夹住落点用)。
+    // dragIndex/dropIndex: 列表级共享状态(由 Main 持有并回填),
+    //                      正被拖的行 / 当前插入目标行。
+    // dragMoved(from,to):    拖动中目标行变化 —— Main 更新共享状态。
+    // dropCommitted(from,to): 松手提交 —— Main 调 Bridge.moveCategoryTo。
+    property bool reorderable: false
+    property int navIndex: -1
+    property int navCount: 0
+    property int dragIndex: -1
+    property int dropIndex: -1
+    signal dragMoved(int from, int to)
+    signal dropCommitted(int from, int to)
+
+    // 正被拖: 提亮 + 半透明 + 抬层级(同设置页旧拖拽行的表达)
+    readonly property bool isDragging: dragIndex === navIndex
+    z: isDragging ? 10 : 0
+    opacity: isDragging ? 0.7 : 1.0
+    scale: isDragging ? 1.02 : 1.0
+    Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
+    Behavior on scale { NumberAnimation { duration: Theme.durHover } }
+
     height: Theme.navItemH
     radius: Theme.radius
     // 灰化的项不做悬停提亮: 它本来就是"不可用"的表达, 亮起来会自相矛盾
@@ -132,12 +156,64 @@ Rectangle {
         y: item.collapsed ? 8 : (item.height - height) / 2
     }
 
+    // 拖到目标行时顶部出现 2px 插入指示线(同设置页旧列表的表达)
+    Rectangle {
+        visible: item.dropIndex >= 0 && item.dropIndex === item.navIndex
+                && item.dragIndex !== item.navIndex
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 2
+        color: Theme.accent
+    }
+
     MouseArea {
         id: hover
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: item.activated()
+
+        // ── 拖动排序状态(本地) ──
+        // pressY: 按下时的 y; pressIndex: 按下行的行号;
+        // dragged: 是否已构成"拖动"(位移超 6px), 构成后松手不再触发点击。
+        property real pressY: 0
+        property int pressIndex: -1
+        property bool dragged: false
+
+        onPressed: function(mouse) {
+            if (!item.reorderable) return
+            pressY = mouse.y
+            pressIndex = item.navIndex
+            dragged = false
+        }
+        onPositionChanged: function(mouse) {
+            if (pressIndex < 0) return
+            // ★ 用位移量折算落点(行高固定、上下紧邻), 不查 indexAt ——
+            //   indexAt 在两行间隙返回 -1、少参时抛异常, 设置页旧实现
+            //   踩过(详见被删的排序区注释, 已随 P6 移除)。
+            if (Math.abs(mouse.y - pressY) > 6) dragged = true
+            if (!dragged) return
+            var moved = Math.round((mouse.y - pressY) / item.height)
+            var target = Math.max(0, Math.min(item.navCount - 1,
+                                               pressIndex + moved))
+            item.dragMoved(pressIndex, target)
+        }
+        onReleased: {
+            if (pressIndex >= 0 && dragged) {
+                var to = item.dropIndex
+                item.dragMoved(-1, -1)
+                if (to >= 0 && to !== pressIndex)
+                    item.dropCommitted(pressIndex, to)
+            }
+            pressIndex = -1
+            // clicked 在 released 之后触发: 拖动过的这次按压不算点击
+            if (dragged) { suppressClick = true; dragged = false }
+        }
+        property bool suppressClick: false
+        onClicked: {
+            if (suppressClick) { suppressClick = false; return }
+            item.activated()
+        }
     }
 
     // 折叠后看不到文字, 用 ToolTip 补上

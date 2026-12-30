@@ -110,10 +110,9 @@ Item {
             // ══════════════════════════════════════════════════
             //  界面主题 (跟随系统 / 浅色 / 深色)
             // ══════════════════════════════════════════════════
-            // 三档互斥, 用一排分段按钮而不是下拉: 选项只有三个, 一眼能选,
-            // 也省得为一个设置再多展开一层下拉。
+            // 三档互斥。P6 改下拉框(用户指定, 原为一排三按钮) ——
+            // AppComboBox 与默认启动页的下拉同一套观感。
             //
-            // 选中态用 kind="primary"(实心强调色), 未选中用 ghost。
             // ★ 选择写 Bridge.themeMode(持久化在 QSettings), Theme.mode
             //   由 Main.qml 跟随它 —— 这里不直接改 Theme, 单一真相源留在
             //   C++ 侧, 否则重启后界面和配置会对不上。
@@ -140,28 +139,16 @@ Item {
                     }
                 }
 
-                RowLayout {
-                    spacing: 6
+                // 下拉模型与 Bridge.themeMode 的取值一一对应
+                // (auto/light/dark), 不另维护映射表。
+                AppComboBox {
+                    id: themeBox
+                    Layout.preferredWidth: 130
                     Layout.alignment: Qt.AlignVCenter
-
-                    // 三个按钮的 key 与 Bridge.themeMode 的取值一一对应
-                    // (auto/light/dark), 不再单独维护一份映射表。
-                    Repeater {
-                        model: [ { key: "auto",  label: "跟随系统" },
-                                 { key: "light", label: "浅色" },
-                                 { key: "dark",  label: "深色" } ]
-
-                        delegate: AppButton {
-                            required property var modelData
-                            kind: Bridge.themeMode === modelData.key ? "primary"
-                                                                    : "ghost"
-                            // 给一个宽度下限: "浅色"/"深色"只有两个字, 不加下限
-                            // 会明显比"跟随系统"窄一圈, 并排看着参差
-                            minW: 68
-                            text: modelData.label
-                            onClicked: Bridge.themeMode = modelData.key
-                        }
-                    }
+                    model: [ "跟随系统", "浅色", "深色" ]
+                    currentIndex: Bridge.themeMode === "light" ? 1
+                                   : (Bridge.themeMode === "dark" ? 2 : 0)
+                    onActivated: Bridge.themeMode = [ "auto", "light", "dark" ][index]
                 }
             }
 
@@ -289,7 +276,7 @@ Item {
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
 
             // ══════════════════════════════════════════════════
-            //  刷新间隔
+            //  刷新间隔(P6: 滑块 -> 数字输入框, 精确值直接键入)
             // ══════════════════════════════════════════════════
             ColumnLayout {
                 Layout.fillWidth: true
@@ -304,32 +291,30 @@ Item {
                         font.bold: true
                         Layout.fillWidth: true
                     }
+                    // 接线同 AppSwitch 规则: value 绑后端真值,
+                    // onValueModified(仅用户改动触发)写回; 写失败时
+                    // 后端 emit refreshSecChanged 推回真值, 显示自动复位。
+                    AppSpinBox {
+                        id: refreshSpin
+                        Layout.preferredWidth: 120
+                        from: 1
+                        to: 120
+                        stepSize: 1
+                        value: Bridge.refreshSec
+                        onValueModified: Bridge.refreshSec = value
+                    }
                     Label {
-                        text: Bridge.refreshSec + " 秒"
-                        color: Theme.info
-                        font.pixelSize: Theme.fsBody
-                        font.family: "Consolas, monospace"
+                        text: "秒"
+                        color: Theme.textLo
+                        font.pixelSize: Theme.fsSmall
                     }
                 }
 
-                AppSlider {
-                    id: refreshSlider
-                    Layout.fillWidth: true
-                    accent: Theme.info
-                    from: 1
-                    to: 120
-                    stepSize: 1
-                    value: Bridge.refreshSec
-                    onMoved: Bridge.refreshSec = Math.round(value)
-
-                    // 间隔越大越省资源, 但反应越慢
-                    readonly property string hint: value <= 2 ? "实时(较耗资源)"
-                        : value <= 10 ? "推荐"
-                        : value <= 30 ? "省资源" : "很省资源(反应慢)"
-                }
-
                 Label {
-                    text: refreshSlider.hint
+                    // 间隔越大越省资源, 但反应越慢
+                    text: refreshSpin.value <= 2 ? "实时(较耗资源)"
+                          : refreshSpin.value <= 10 ? "推荐"
+                          : refreshSpin.value <= 30 ? "省资源" : "很省资源(反应慢)"
                     color: Theme.textLo
                     font.pixelSize: Theme.fsTiny
                 }
@@ -338,7 +323,7 @@ Item {
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
 
             // ══════════════════════════════════════════════════
-            //  卡死阈值
+            //  卡死阈值(P6: 滑块 -> 数字输入框)
             // ══════════════════════════════════════════════════
             ColumnLayout {
                 Layout.fillWidth: true
@@ -353,32 +338,29 @@ Item {
                         font.bold: true
                         Layout.fillWidth: true
                     }
+                    // 写回时对齐 30 秒步进: 手键任意值都会归到最近的
+                    // 30 倍数(与旧滑块行为一致), 后端推回后输入框显示归一值。
+                    AppSpinBox {
+                        id: stallSpin
+                        Layout.preferredWidth: 120
+                        from: 30
+                        to: 1800
+                        stepSize: 30
+                        value: Bridge.stallSec
+                        onValueModified:
+                            Bridge.stallSec = Math.round(value / 30) * 30
+                    }
                     Label {
-                        text: Bridge.stallSec + " 秒"
-                        color: Theme.warn
-                        font.pixelSize: Theme.fsBody
-                        font.family: "Consolas, monospace"
+                        text: "秒"
+                        color: Theme.textLo
+                        font.pixelSize: Theme.fsSmall
                     }
                 }
 
-                AppSlider {
-                    id: stallSlider
-                    Layout.fillWidth: true
-                    accent: Theme.warn
-                    from: 30
-                    to: 1800
-                    stepSize: 30
-                    value: Bridge.stallSec
-                    onMoved: Bridge.stallSec = Math.round(value / 30) * 30
-
-                    readonly property string hint:
-                        value <= 120 ? "灵敏(易误报)"
-                        : value <= 420 ? "推荐, 5 分钟内无变化即告警"
-                        : "迟钝"
-                }
-
                 Label {
-                    text: stallSlider.hint
+                    text: stallSpin.value <= 120 ? "灵敏(易误报)"
+                          : stallSpin.value <= 420 ? "推荐, 5 分钟内无变化即告警"
+                          : "迟钝"
                     color: Theme.textLo
                     font.pixelSize: Theme.fsTiny
                 }
@@ -663,17 +645,38 @@ Item {
                 Layout.fillWidth: true
                 spacing: 4
 
-                Label {
-                    text: "类别启用状态"
-                    color: Theme.textHi
-                    font.pixelSize: Theme.fsBody
-                    font.bold: true
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label {
+                        text: "类别启用状态"
+                        color: Theme.textHi
+                        font.pixelSize: Theme.fsBody
+                        font.bold: true
+                        Layout.fillWidth: true
+                    }
+                    // 原「侧边栏顺序」区的恢复默认入口保留在这里(P6 移除了排序区)
+                    AppButton {
+                        id: resetOrderBtn
+                        kind: "ghost"
+                        text: "恢复默认顺序"
+                        onClicked: Bridge.resetNavOrder()
+                        ToolTip.visible: hovered
+                        ToolTip.text: "中间四类的排序恢复为 云盘/相册/密码/书签"
+                        ToolTip.delay: 600
+                    }
                 }
                 Label {
                     Layout.fillWidth: true
                     text: "自动检测只对云盘和相册可靠；密码和书签检测不出来"
                           + "（真正的开关存在被 iCloud 独占锁定的配置里）。"
                           + "请在下面手动指定，点「自动」可恢复为自动检测。"
+                    color: Theme.textLo
+                    font.pixelSize: Theme.fsTiny
+                    wrapMode: Text.WordWrap
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: "排序：在左侧边栏按住类别项上下拖动即可，首页与设置位置固定。"
                     color: Theme.textLo
                     font.pixelSize: Theme.fsTiny
                     wrapMode: Text.WordWrap
@@ -730,189 +733,9 @@ Item {
                 }
             }
 
-            // ══════════════════════════════════════════════════
-            //  侧边栏顺序
-            // ══════════════════════════════════════════════════
-            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 4
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Label {
-                        text: "侧边栏顺序"
-                        color: Theme.textHi
-                        font.pixelSize: Theme.fsBody
-                        font.bold: true
-                        Layout.fillWidth: true
-                    }
-                    AppButton {
-                        id: resetOrderBtn
-                        kind: "ghost"
-                        text: "恢复默认"
-                        onClicked: Bridge.resetNavOrder()
-                    }
-                }
-
-                Label {
-                    Layout.fillWidth: true
-                    text: "首页固定在第一位、设置固定在最后一位，都不可调；"
-                          + "中间四类按住行上下拖动即可排序，也可用 ↑ ↓ 精确移动。"
-                    color: Theme.textLo
-                    font.pixelSize: Theme.fsTiny
-                    wrapMode: Text.WordWrap
-                }
-
-                // ── 拖拽排序列表 ──
-                //
-                // 用 ListView 而非 Repeater: 拖拽需要 ListView 提供
-                // itemAt(y)/indexAt(y) 来判断"拖到了哪一行"。
-                //
-                // 交互: 按住整行上下拖动松手即排序(主方式),
-                //       右侧 ↑↓ 保留为精确的单步移动(辅助)。
-                // m_navOrder 只含中间四类, 行号与 ListView 的 index 一一对应,
-                // 所以 drop 时直接把 index 传给 Bridge.moveCategoryTo。
-                ListView {
-                    id: orderList
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Math.max(1, Bridge.navOrder.length) * Theme.rowH
-                    clip: true
-                    model: Bridge.navOrder
-                    boundsBehavior: Flickable.StopAtBounds
-
-                    // 被拖动的那一行: 跟随手指 + 半透明 + 提亮
-                    property int dragIndex: -1
-                    property int dropIndex: -1
-
-                    ScrollBar.vertical: ScrollBar {}
-
-                    delegate: ItemDelegate {
-                        id: orderRow
-                        required property string modelData
-                        required property int index
-                        width: orderList.width
-                        height: Theme.rowH
-
-                        // 拖到目标位置时, 显示一条插入指示线
-                        readonly property bool isDropTarget:
-                            orderList.dragIndex >= 0
-                            && orderList.dropIndex === index
-                            && orderList.dragIndex !== index
-
-                        // 正在被拖的那一行: 提亮 + 半透明 + 抬层级, 让用户
-                        // 明确看到"这一行正在被拖"。不做跟随手指的位移 ——
-                        // 那是 delegate 的 y, 由 ListView 管, 改会和布局打架。
-                        readonly property bool isDragging:
-                            orderList.dragIndex === index
-
-                        z: isDragging ? 10 : 0
-                        opacity: isDragging ? 0.7 : 1.0
-                        scale: isDragging ? 1.02 : 1.0
-                        Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
-                        Behavior on scale { NumberAnimation { duration: Theme.durHover } }
-
-                        contentItem: RowLayout {
-                            spacing: 8
-
-                            // 拖动把手
-                            Text {
-                                text: "\u2630"          // ☰
-                                color: Theme.textLo
-                                font.pixelSize: Theme.fsBody
-                                Layout.alignment: Qt.AlignVCenter
-                            }
-
-                            Label {
-                                text: (index + 1) + ".  "
-                                      + Bridge.categoryName(orderRow.modelData)
-                                color: Theme.textMid
-                                font.pixelSize: Theme.fsSmall
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                elide: Text.ElideRight
-                                Layout.alignment: Qt.AlignVCenter
-                            }
-                        }
-
-                        background: Rectangle {
-                            // 透明端用 fade0(bgHover): "transparent" 会被
-                            // ColorAnimation 当成黑色+alpha0 插值, 拖拽高亮
-                            // 出现/消失时先闪一层深黑半透明膜(见 Theme.fade0 注)。
-                            color: orderList.dragIndex === orderRow.index
-                                   ? Theme.bgHover : Theme.fade0(Theme.bgHover)
-                            radius: Theme.radiusSm
-                            Behavior on color { ColorAnimation { duration: Theme.durHover } }
-                        }
-
-                        // 插入指示线: 拖到本行位置时显示在顶部
-                        Rectangle {
-                            visible: orderRow.isDropTarget
-                            anchors.top: parent.top
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            height: 2
-                            color: Theme.info
-                        }
-
-                        // 整行按下即进入拖拽
-                        MouseArea {
-                            id: dragArea
-                            anchors.fill: parent
-                            drag.target: null
-                            drag.axis: Drag.YAxis
-                            drag.minimumY: 0
-                            drag.maximumY: orderList.height - height
-
-                            onPressed: {
-                                pressY = mouseY
-                                pressIndex = orderRow.index
-                                orderList.dragIndex = orderRow.index
-                                orderList.dropIndex = orderRow.index
-                            }
-                            onReleased: {
-                                const from = orderList.dragIndex
-                                const to = orderList.dropIndex
-                                // 先清状态再提交: moveCategoryTo 会 emit
-                                // navOrderChanged 让整个 ListView 重建, 此时
-                                // dragIndex 若还指着已销毁的旧行, 下一行代理
-                                // 初始化时会读到脏值。
-                                orderList.dragIndex = -1
-                                orderList.dropIndex = -1
-                                if (from >= 0 && to >= 0 && to !== from)
-                                    Bridge.moveCategoryTo(orderRow.modelData, to)
-                            }
-                            // ★ 用**位移量**算落点, 不再用 indexAt 反推。
-                            //
-                            // 原来靠 `orderList.indexAt(0, mapToItem 出来的 y)`
-                            // 反推行号, 三个问题叠加, 结果是"拖拽完全没用":
-                            //   ① indexAt 少传参数时抛 "Insufficient arguments",
-                            //      异常在 onPositionChanged 里反复触发(日志实测
-                            //      171 次), dropIndex 一次都没更新成功;
-                            //   ② 指针落在两行间隙时返回 -1, 兜底又退回本行
-                            //      -> dropIndex 恒等于 index, 松手直接 return;
-                            //   ③ 即便参数补对, 这条路径仍依赖 indexAt 的
-                            //      边界语义, 不够直接。
-                            // 现在记住按下位置, 按位移量折算成"移动了几行",
-                            // 再夹到合法范围。纯算术, 不查坐标, 无间隙问题。
-                            property real pressY: 0
-                            property int pressIndex: -1
-
-                            onPositionChanged: {
-                                if (orderList.dragIndex !== orderRow.index)
-                                    return
-                                const moved = Math.round(
-                                    (mouseY - pressY) / orderRow.height)
-                                const target = pressIndex + moved
-                                orderList.dropIndex = Math.max(
-                                    0, Math.min(orderList.count - 1, target))
-                            }
-                        }
-                    }
-                }
-            }
-
+            // ★ P6: 原「侧边栏顺序」排序区已移除 —— 排序直接在侧边栏按住
+            //   导航项上下拖动完成(首页/设置位置固定, 中间四类可拖),
+            //   拖拽实现与坑位记录见 NavItem.qml / Main.qml。
             // ══════════════════════════════════════════════════
             //  默认启动页
             // ══════════════════════════════════════════════════

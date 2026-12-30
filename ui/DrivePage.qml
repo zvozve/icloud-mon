@@ -182,6 +182,23 @@ Item {
                                 readonly property bool selected:
                                     page.detailTab === tab.index
 
+                                // 悬停底: 圆角块, 走统一悬停规则。
+                                // ★ 必须声明在 RowLayout **之前**(画在文字下面) ——
+                                //   QML 同级按声明序叠放, 放后面会变成一块不透明
+                                //   底色盖在文字上, 悬停瞬间"字没了"。
+                                //   选中项不再叠悬停底(下划线已表达选中)。
+                                Rectangle {
+                                    anchors.fill: parent
+                                    anchors.margins: 2
+                                    radius: Theme.radiusSm
+                                    color: tabArea.containsMouse && !tab.selected
+                                           ? Theme.bgHover
+                                           : Theme.fade0(Theme.bgHover)
+                                    Behavior on color {
+                                        ColorAnimation { duration: Theme.durHover }
+                                    }
+                                }
+
                                 RowLayout {
                                     id: tabRow
                                     anchors.centerIn: parent
@@ -197,20 +214,6 @@ Item {
                                         Behavior on color {
                                             ColorAnimation { duration: Theme.durHover }
                                         }
-                                    }
-                                }
-
-                                // 悬停底: 圆角块, 走统一悬停规则。
-                                // 选中项不再叠悬停底(下划线已表达选中)。
-                                Rectangle {
-                                    anchors.fill: parent
-                                    anchors.margins: 2
-                                    radius: Theme.radiusSm
-                                    color: tabArea.containsMouse && !tab.selected
-                                           ? Theme.bgHover
-                                           : Theme.fade0(Theme.bgHover)
-                                    Behavior on color {
-                                        ColorAnimation { duration: Theme.durHover }
                                     }
                                 }
 

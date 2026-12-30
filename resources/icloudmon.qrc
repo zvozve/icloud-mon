@@ -27,6 +27,7 @@
         <file alias="qml/AppButton.qml">../ui/AppButton.qml</file>
         <file alias="qml/AppSwitch.qml">../ui/AppSwitch.qml</file>
         <file alias="qml/AppSlider.qml">../ui/AppSlider.qml</file>
+        <file alias="qml/AppSpinBox.qml">../ui/AppSpinBox.qml</file>
         <file alias="qml/AppComboBox.qml">../ui/AppComboBox.qml</file>
         <!-- 图标 -->
         <!-- 矢量, 由 qsvg 图片插件渲染。部署目录已有 qsvg.dll + Qt5Svg.dll。

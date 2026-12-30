@@ -158,6 +158,12 @@ ApplicationWindow {
         return "status"
     }
 
+    // ── 侧边栏拖动排序的列表级共享状态(P6) ──
+    // 每个可拖 NavItem 都读写这两个值(经 dragMoved 信号),
+    // 状态放列表级才能让"插入指示线"出现在别的行上。
+    property int navDragIndex: -1
+    property int navDropIndex: -1
+
     // ── 窗口内提示条状态 ──
     // 它管两件事: ①操作反馈(开关/重启/定位失败等)
     //            ②**系统通知的窗口内同步提醒**(见下面的 onSystemNotify)
@@ -242,22 +248,29 @@ ApplicationWindow {
                 spacing: 0
 
                 // ── 顶部: 汉堡 + 标题 ──
+                // 行高与导航项同为 navItemH: 原本写死 48, 与导航项的 40
+                // 不一致, 汉堡行与首项的间距看起来比项间距大一截。
                 Rectangle {
                     Layout.fillWidth: true
-                    height: 48
+                    height: Theme.navItemH
                     color: "transparent"
 
                     MouseArea {
                         id: menuBtn
                         width: 48
-                        height: 48
+                        height: parent.height
                         anchors.left: parent.left
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: win.navExpanded = !win.navExpanded
 
                         NavIcon {
-                            anchors.centerIn: parent
+                            // 与导航项图标同一条左缘线: 导航项在 4px 外边距里
+                            // 再留 16px, 绝对位置 = 20; 汉堡行自身无边距,
+                            // 直接给 20 才能对齐(原来居中在 48px 按钮里,
+                            // 左缘和下面的图标差了好几像素)。
+                            x: 20
+                            anchors.verticalCenter: parent.verticalCenter
                             kind: "menu"
                             color: menuBtn.containsMouse ? Theme.textHi
                                                          : Theme.textMid
@@ -320,11 +333,15 @@ ApplicationWindow {
                 }
 
                 // ── 中间四类(顺序可调, 未启用的灰化显示) ──
+                // P6: 直接在侧边栏按住上下拖动排序(原设置页排序区已删)。
+                // 落点用位移量折算, 提交走 Bridge.moveCategoryTo(不变),
+                // 未启用的灰化项同样可拖 —— 排序与启用是两件独立的事。
                 Repeater {
                     model: win.navKeys
 
                     delegate: NavItem {
                         required property string modelData
+                        required property int index
                         Layout.fillWidth: true
                         Layout.leftMargin: 4
                         Layout.rightMargin: 4
@@ -339,6 +356,20 @@ ApplicationWindow {
                         // 其余类别没有"正在处理的项"这种概念, 恒为 false。
                         activity: modelData === "drive" && Bridge.busy
                         onActivated: win.currentKey = modelData
+
+                        // ── 拖动排序(P6) ──
+                        navIndex: index
+                        navCount: win.navKeys.length
+                        reorderable: true
+                        dragIndex: win.navDragIndex
+                        dropIndex: win.navDropIndex
+                        onDragMoved: function(from, to) {
+                            win.navDragIndex = from
+                            win.navDropIndex = to
+                        }
+                        onDropCommitted: function(from, to) {
+                            Bridge.moveCategoryTo(win.navKeys[from], to)
+                        }
                     }
                 }
 

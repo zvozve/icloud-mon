@@ -1,458 +1,209 @@
 // ======================================================================
-//  NavIcon.qml  -  导航栏图标
+//  NavIcon.qml  -  程序内全部几何图标(统一线风格)
 //
-//  用图元画, 不依赖 Segoe MDL2 Assets / Segoe Fluent Icons 等图标字体。
-//  原因: 本会话的窗口从不渲染(见 main.cpp 的 [GPU] 探针), 无法视觉验证,
-//  而字体码点记错就会显示成方框; 几何图元不存在这种失败模式。
-//  本机两个图标字体都在, 想换回原生字形只需改这里的实现。
-//
+//  P6 重画: 原实现是各写各的图元 —— 实心块与描边混用(相册是空框,
+//  首页/云盘/密码/书签是实心), 各字形在 16px 盒子里的起点也不一致
+//  (书签内缩 14%、首页整体居中、云盘顶满), 视觉左缘参差, 在导航栏里
+//  表现为"图标没对齐、风格不一致"。
+//  现在统一为一套规则:
+//    · 全部字形画在同一个 24x24 设计网格里, 按控件尺寸等比缩放
+//      -> 所有图标的可绘范围一致, 左缘天然对齐;
+//    · 全部**只描边不填充**, 线宽统一 2(24 网格), 圆头圆角连接
+//      -> 线重一致, 不再实心/空心混杂;
+//    · Canvas 绘制, 颜色/尺寸变化时 requestPaint。
 //  kind: "menu" | "home" | "status" | "settings"
 //        | "drive" | "photos" | "passwords" | "bookmarks"
 //        | "folder" | "file" | "upload" | "download" | "trash"
+//
+//  maskColor 已不再需要(线风格没有挖空), 属性保留只为兼容旧调用点,
+//  传入值被忽略。
 // ======================================================================
 import QtQuick 2.15
 
-Item {
+Canvas {
     id: root
 
     property string kind: "home"
     property color color: Theme.textMid
-    // 挖空用的底色。
-    // 密码锁孔、书签缺口、设置旋钮这几个形状是靠"再画一块底色"挖出来的,
-    // 所以这个颜色必须等于当前背景色, 否则会露出一块突兀的补丁。
-    // 原来硬编码 Theme.navBg —— 只在导航栏里成立, 拿到命令栏(bgPanel)
-    // 或卡片上就挖错色。改成属性, 由使用处传对。
-    property color maskColor: Theme.navBg
-    // 线宽, 跟随图标尺寸等比缩放
-    readonly property real lw: Math.max(1.5, width / 9)
+    // 兼容旧 API: 线风格图标不需要挖空底色, 忽略。
+    property color maskColor: "transparent"
 
     implicitWidth: Theme.navIconSize
     implicitHeight: Theme.navIconSize
     width: implicitWidth
     height: implicitHeight
 
-    // ── 汉堡菜单: 三条横线 ──
-    Column {
-        anchors.centerIn: parent
-        visible: root.kind === "menu"
-        spacing: Math.round(root.height / 6)
+    antialiasing: true
 
-        Repeater {
-            model: 3
-            delegate: Rectangle {
-                width: root.width
-                height: root.lw
-                radius: height / 2
-                color: root.color
-            }
-        }
-    }
+    onKindChanged: requestPaint()
+    onColorChanged: requestPaint()
+    onWidthChanged: requestPaint()
+    onHeightChanged: requestPaint()
+    Component.onCompleted: requestPaint()
 
-    // ── 首页: 2x2 概览方块 ──
-    Grid {
-        anchors.centerIn: parent
-        visible: root.kind === "home"
-        columns: 2
-        spacing: Math.max(2, Math.round(root.width / 8))
+    onPaint: {
+        var ctx = getContext("2d")
+        ctx.reset()
 
-        readonly property real cell: (root.width - spacing) / 2
+        // 24x24 设计网格缩放到当前尺寸; lineWidth 随缩放(2/24 的线重)
+        var s = width / 24
+        ctx.scale(s, s)
+        ctx.strokeStyle = root.color
+        ctx.lineWidth = 2
+        ctx.lineCap = "round"
+        ctx.lineJoin = "round"
 
-        Repeater {
-            model: 4
-            delegate: Rectangle {
-                width: parent.cell
-                height: parent.cell
-                radius: 1.5
-                color: root.color
-            }
+        // ── 小工具 ──
+        // 直线
+        function ln(x1, y1, x2, y2) {
+            ctx.moveTo(x1, y1); ctx.lineTo(x2, y2)
         }
-    }
+        // 折线(points: [[x,y],...])
+        function poly(pts) {
+            ctx.moveTo(pts[0][0], pts[0][1])
+            for (var i = 1; i < pts.length; ++i) ctx.lineTo(pts[i][0], pts[i][1])
+        }
+        // 圆角矩形路径
+        function rrect(x, y, w, h, r) {
+            ctx.moveTo(x + r, y)
+            ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r)
+            ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h)
+            ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r)
+            ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y)
+        }
 
-    // ── 状态: 三根柱状图 ──
-    // 不用 Row/Column 定位再叠 anchors —— 定位器内的子项禁止用 anchors,
-    // 直接给 x/y 最稳。
-    Item {
-        anchors.fill: parent
-        visible: root.kind === "status"
+        ctx.beginPath()
+        switch (kind) {
 
-        readonly property real bw: (width - 4) / 3
-        readonly property real gap: 2
+        case "menu":
+            // 三横线(汉堡)
+            ln(3, 6, 21, 6); ln(3, 12, 21, 12); ln(3, 18, 21, 18)
+            break
 
-        Rectangle {
-            x: 0
-            width: parent.bw
-            height: parent.height * 0.45
-            y: parent.height - height
-            radius: 1.5
-            color: root.color
-        }
-        Rectangle {
-            x: parent.bw + parent.gap
-            width: parent.bw
-            height: parent.height
-            y: 0
-            radius: 1.5
-            color: root.color
-        }
-        Rectangle {
-            x: (parent.bw + parent.gap) * 2
-            width: parent.bw
-            height: parent.height * 0.7
-            y: parent.height - height
-            radius: 1.5
-            color: root.color
-        }
-    }
+        case "home":
+            // 屋顶 + 门(描边小屋)
+            ctx.moveTo(3, 9); ctx.lineTo(12, 2); ctx.lineTo(21, 9)
+            ctx.lineTo(21, 20); ctx.quadraticCurveTo(21, 22, 19, 22)
+            ctx.lineTo(5, 22); ctx.quadraticCurveTo(3, 22, 3, 20)
+            ctx.closePath()
+            ctx.moveTo(9, 22); ctx.lineTo(9, 12); ctx.lineTo(15, 12); ctx.lineTo(15, 22)
+            break
 
-    // ── 云盘: 三个交叠的圆, 构成云朵轮廓 ──
-    Item {
-        anchors.fill: parent
-        visible: root.kind === "drive"
+        case "status":
+            // 三根柱
+            ln(6, 20, 6, 14); ln(12, 20, 12, 4); ln(18, 20, 18, 10)
+            break
 
-        readonly property real r: root.width * 0.42
+        case "drive":
+            // 云朵: 平底 + 三个圆丘(贝塞尔拟合, 无填充)
+            ctx.moveTo(5, 19)
+            ctx.lineTo(17, 19)
+            ctx.quadraticCurveTo(21.5, 19, 21, 14.5)   // 右端上收
+            ctx.quadraticCurveTo(20.8, 9.5, 15.5, 9.5) // 右丘
+            ctx.quadraticCurveTo(14.5, 4.5, 10, 5)     // 顶丘
+            ctx.quadraticCurveTo(3.5, 5, 3.5, 10.5)    // 左丘
+            ctx.quadraticCurveTo(3.5, 18, 5, 19)       // 左端收口回起点
+            break
 
-        Rectangle {
-            x: 0
-            y: parent.height - height
-            width: parent.r; height: parent.r; radius: parent.r / 2
-            color: root.color
-        }
-        Rectangle {
-            x: parent.width * 0.22
-            y: parent.height * 0.10
-            width: parent.r * 1.25; height: parent.r * 1.25
-            radius: height / 2
-            color: root.color
-        }
-        Rectangle {
-            x: parent.width - width
-            y: parent.height * 0.42
-            width: parent.r * 0.92; height: parent.r * 0.92
-            radius: height / 2
-            color: root.color
-        }
-    }
+        case "photos":
+            // 画框 + 太阳 + 山
+            rrect(3, 3, 18, 18, 2)
+            ctx.moveTo(4.5, 16.5); ctx.lineTo(9, 11.5); ctx.lineTo(12.5, 15)
+            ctx.moveTo(14, 13.5); ctx.lineTo(17, 16.5); ctx.lineTo(19.5, 13.5)
+            ctx.moveTo(10.2, 6.8); ctx.arc(8.5, 6.8, 1.7, 0, Math.PI * 2)
+            break
 
-    // ── 相册: 圆角矩形外框 + 右上一个小实心圆 ──
-    Item {
-        anchors.fill: parent
-        visible: root.kind === "photos"
+        case "passwords":
+            // 锁: 锁梁 + 锁体
+            ctx.moveTo(7, 11); ctx.lineTo(7, 7)
+            ctx.arc(10, 7, 3, Math.PI, Math.PI * 2, false)
+            ctx.lineTo(13, 11)
+            ctx.moveTo(3, 11)
+            rrect(3, 11, 18, 10, 2)
+            break
 
-        Rectangle {
-            anchors.fill: parent
-            radius: 2
-            color: "transparent"
-            border.color: root.color
-            border.width: root.lw
-        }
-        Rectangle {
-            x: parent.width * 0.62
-            y: parent.height * 0.18
-            width: parent.width * 0.2; height: width
-            radius: width / 2
-            color: root.color
-        }
-    }
+        case "bookmarks":
+            // 书签: 顶边圆角 + 底部燕尾
+            ctx.moveTo(5, 21); ctx.lineTo(5, 5)
+            ctx.quadraticCurveTo(5, 3, 7, 3)
+            ctx.lineTo(17, 3)
+            ctx.quadraticCurveTo(19, 3, 19, 5)
+            ctx.lineTo(19, 21)
+            ctx.lineTo(12, 16)
+            ctx.closePath()
+            break
 
-    // ── 密码: 锁 —— 上方拱形 + 下方锁体 + 中间锁孔 ──
-    Item {
-        anchors.fill: parent
-        visible: root.kind === "passwords"
+        case "settings":
+            // 三根滑条 + 旋钮位
+            ln(5, 21, 5, 14); ln(5, 10, 5, 3)
+            ln(12, 21, 12, 16); ln(12, 12, 12, 3)
+            ln(19, 21, 19, 12); ln(19, 8, 19, 3)
+            ln(2, 14, 8, 14); ln(9, 12, 15, 12); ln(16, 8, 22, 8)
+            break
 
-        // 拱形(锁梁): 只用圆角矩形近似, 下半截被锁体盖住
-        Rectangle {
-            x: parent.width * 0.28
-            y: 0
-            width: parent.width * 0.44
-            height: parent.height * 0.55
-            radius: width / 2
-            color: "transparent"
-            border.color: root.color
-            border.width: root.lw
-        }
-        // 锁体
-        Rectangle {
-            x: 0
-            y: parent.height * 0.45
-            width: parent.width
-            height: parent.height * 0.55
-            radius: 2
-            color: root.color
-        }
-        // 锁孔(用导航底色挖出来)
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.62
-            width: Math.max(2, parent.width * 0.16)
-            height: parent.height * 0.26
-            radius: width / 2
-            color: root.maskColor
-        }
-    }
+        case "folder":
+            // 文件夹: 后标签 + 主体
+            ctx.moveTo(3, 6)
+            ctx.quadraticCurveTo(3, 4, 5, 4)
+            ctx.lineTo(10, 4); ctx.lineTo(12, 7)
+            ctx.lineTo(19, 7)
+            ctx.quadraticCurveTo(21, 7, 21, 9)
+            ctx.lineTo(21, 19)
+            ctx.quadraticCurveTo(21, 21, 19, 21)
+            ctx.lineTo(5, 21)
+            ctx.quadraticCurveTo(3, 21, 3, 19)
+            ctx.closePath()
+            break
 
-    // ── 书签: 矩形 + 底部三角缺口 ──
-    Item {
-        anchors.fill: parent
-        visible: root.kind === "bookmarks"
+        case "file":
+            // 页 + 折角
+            ctx.moveTo(6, 3)
+            ctx.quadraticCurveTo(4, 3, 4, 5)
+            ctx.lineTo(4, 19)
+            ctx.quadraticCurveTo(4, 21, 6, 21)
+            ctx.lineTo(18, 21)
+            ctx.quadraticCurveTo(20, 21, 20, 19)
+            ctx.lineTo(20, 8)
+            ctx.lineTo(14, 3)
+            ctx.closePath()
+            ctx.moveTo(14, 3); ctx.lineTo(14, 8); ctx.lineTo(20, 8)
+            break
 
-        // 主体
-        Rectangle {
-            x: parent.width * 0.14
-            y: 0
-            width: parent.width * 0.72
-            height: parent.height
-            radius: 2
-            color: root.color
-        }
-        // 底部缺口: 用一个旋转 45 度的底色方块切出一个 V
-        Rectangle {
-            x: parent.width * 0.5 - width / 2
-            y: parent.height * 0.78
-            width: parent.width * 0.52
-            height: width
-            rotation: 45
-            color: root.maskColor
-        }
-    }
+        case "upload":
+            // 底托 + 上箭头
+            ctx.moveTo(3, 15)
+            ctx.lineTo(3, 19); ctx.quadraticCurveTo(3, 21, 5, 21)
+            ctx.lineTo(19, 21); ctx.quadraticCurveTo(21, 21, 21, 19)
+            ctx.lineTo(21, 15)
+            poly([[17, 8], [12, 3], [7, 8]])
+            ln(12, 3, 12, 15)
+            break
 
-    // ── 设置: 三条带旋钮的滑条 ──
-    Item {
-        id: sliders
-        anchors.fill: parent
-        visible: root.kind === "settings"
+        case "download":
+            // 底托 + 下箭头
+            ctx.moveTo(3, 15)
+            ctx.lineTo(3, 19); ctx.quadraticCurveTo(3, 21, 5, 21)
+            ctx.lineTo(19, 21); ctx.quadraticCurveTo(21, 21, 21, 19)
+            ctx.lineTo(21, 15)
+            poly([[7, 10], [12, 15], [17, 10]])
+            ln(12, 3, 12, 15)
+            break
 
-        // 每个旋钮在各自那行上的相对位置
-        readonly property var knobAt: [0.18, 0.68, 0.42]
-        readonly property real rowH: height / 3
-        readonly property real knob: Math.max(4, root.width / 3.2)
-
-        Repeater {
-            model: 3
-
-            delegate: Item {
-                required property int index
-
-                x: 0
-                y: index * sliders.rowH
-                width: sliders.width
-                height: sliders.rowH
-
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: 0
-                    width: parent.width
-                    height: root.lw
-                    radius: height / 2
-                    color: root.color
-                }
-
-                // 旋钮: 用 nav 底色挖空线条, 比画实心块更像 UWP 的字形
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: (parent.width - width) * sliders.knobAt[index]
-                    width: sliders.knob
-                    height: width
-                    radius: width / 2
-                    color: root.maskColor
-                    border.color: root.color
-                    border.width: root.lw
-                }
-            }
+        case "trash":
+            // 桶盖 + 提手 + 桶身 + 两道竖纹
+            ln(3, 6, 21, 6)
+            ctx.moveTo(9, 6); ctx.lineTo(9, 4)
+            ctx.quadraticCurveTo(9, 2, 11, 2)
+            ctx.lineTo(13, 2)
+            ctx.quadraticCurveTo(15, 2, 15, 4)
+            ctx.lineTo(15, 6)
+            ctx.moveTo(5, 6)
+            ctx.lineTo(5, 20); ctx.quadraticCurveTo(5, 22, 7, 22)
+            ctx.lineTo(17, 22); ctx.quadraticCurveTo(19, 22, 19, 20)
+            ctx.lineTo(19, 6)
+            ln(10, 11, 10, 17); ln(14, 11, 14, 17)
+            break
         }
-    }
-
-    // ── 文件夹: 后标签 + 前主体 ──
-    // 替代原来的 📂 emoji。emoji 是彩色位图, 混在单色矢量图标里最突兀,
-    // 而且颜色不受主题控制(改 Theme 也不会变), 在深色界面上尤其跳。
-    Item {
-        anchors.fill: parent
-        visible: root.kind === "folder"
-
-        // 后面的标签页
-        Rectangle {
-            x: 0
-            y: parent.height * 0.16
-            width: parent.width * 0.44
-            height: parent.height * 0.18
-            radius: 1.5
-            color: root.color
-        }
-        // 前面的主体
-        Rectangle {
-            x: 0
-            y: parent.height * 0.28
-            width: parent.width
-            height: parent.height * 0.62
-            radius: 2
-            color: root.color
-        }
-    }
-
-    // ── 文件: 描边页 + 三条内容线 ──
-    // 用描边而不是实心, 这样不需要挖空, 放哪个底色上都成立。
-    Item {
-        anchors.fill: parent
-        visible: root.kind === "file"
-
-        Rectangle {
-            x: parent.width * 0.2
-            y: 0
-            width: parent.width * 0.6
-            height: parent.height
-            radius: 1.5
-            color: "transparent"
-            border.color: root.color
-            border.width: root.lw
-        }
-        // 三条内容线: 第 3 条短一些, 更像文档
-        Rectangle {
-            x: parent.width * 0.3
-            y: parent.height * 0.28
-            width: parent.width * 0.4
-            height: root.lw * 0.8
-            radius: height / 2
-            color: root.color
-        }
-        Rectangle {
-            x: parent.width * 0.3
-            y: parent.height * 0.5
-            width: parent.width * 0.4
-            height: root.lw * 0.8
-            radius: height / 2
-            color: root.color
-        }
-        Rectangle {
-            x: parent.width * 0.3
-            y: parent.height * 0.72
-            width: parent.width * 0.24
-            height: root.lw * 0.8
-            radius: height / 2
-            color: root.color
-        }
-    }
-
-    // ── 上传: 向上箭头 + 底部托盘线 ──
-    Item {
-        anchors.fill: parent
-        visible: root.kind === "upload"
-
-        // 箭杆
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.3
-            width: Math.max(1.5, root.lw * 0.9)
-            height: parent.height * 0.44
-            radius: width / 2
-            color: root.color
-        }
-        // 箭头: 两根 45 度斜杆拼成 ^ (不用三角形, 斜杆在细尺寸下更清楚)
-        Rectangle {
-            x: parent.width * 0.5 - width + root.lw * 0.5
-            y: parent.height * 0.28
-            width: parent.width * 0.3
-            height: Math.max(1.5, root.lw * 0.9)
-            radius: height / 2
-            rotation: -45
-            transformOrigin: Item.Right
-            color: root.color
-        }
-        Rectangle {
-            x: parent.width * 0.5 + width - root.lw * 0.5
-            y: parent.height * 0.28
-            width: parent.width * 0.3
-            height: Math.max(1.5, root.lw * 0.9)
-            radius: height / 2
-            rotation: 45
-            transformOrigin: Item.Left
-            color: root.color
-        }
-        // 托盘
-        Rectangle {
-            x: parent.width * 0.12
-            y: parent.height * 0.82
-            width: parent.width * 0.76
-            height: Math.max(1.5, root.lw * 0.9)
-            radius: height / 2
-            color: root.color
-        }
-    }
-
-    // ── 下载: 向下箭头 + 底部托盘线 ──
-    Item {
-        anchors.fill: parent
-        visible: root.kind === "download"
-
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.24
-            width: Math.max(1.5, root.lw * 0.9)
-            height: parent.height * 0.44
-            radius: width / 2
-            color: root.color
-        }
-        Rectangle {
-            x: parent.width * 0.5 - width + root.lw * 0.5
-            y: parent.height * 0.56
-            width: parent.width * 0.3
-            height: Math.max(1.5, root.lw * 0.9)
-            radius: height / 2
-            rotation: 45
-            transformOrigin: Item.Right
-            color: root.color
-        }
-        Rectangle {
-            x: parent.width * 0.5 + width - root.lw * 0.5
-            y: parent.height * 0.56
-            width: parent.width * 0.3
-            height: Math.max(1.5, root.lw * 0.9)
-            radius: height / 2
-            rotation: -45
-            transformOrigin: Item.Left
-            color: root.color
-        }
-        Rectangle {
-            x: parent.width * 0.12
-            y: parent.height * 0.82
-            width: parent.width * 0.76
-            height: Math.max(1.5, root.lw * 0.9)
-            radius: height / 2
-            color: root.color
-        }
-    }
-
-    // ── 回收站: 桶盖 + 提手 + 桶身 ──
-    Item {
-        anchors.fill: parent
-        visible: root.kind === "trash"
-
-        // 提手
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 0
-            width: parent.width * 0.26
-            height: parent.height * 0.12
-            radius: 1
-            color: root.color
-        }
-        // 桶盖
-        Rectangle {
-            x: 0
-            y: parent.height * 0.14
-            width: parent.width
-            height: Math.max(1.5, root.lw)
-            radius: height / 2
-            color: root.color
-        }
-        // 桶身
-        Rectangle {
-            x: parent.width * 0.16
-            y: parent.height * 0.26
-            width: parent.width * 0.68
-            height: parent.height * 0.74
-            radius: 1.5
-            color: "transparent"
-            border.color: root.color
-            border.width: root.lw
-        }
+        ctx.stroke()
     }
 }
