@@ -106,8 +106,10 @@ Rectangle {
     // ── 选中指示条 ──
     // x 用负值顶回导航栏左沿: Main 里给 NavItem 留了 4px 左右外边距
     // (悬停圆角块必须和栏边留白), 但指示条要贴住栏边才是 UWP 的观感。
+    // P11 图标窄栏(Clash Verge 风格)下不画 —— 选中表达交给整块高亮底,
+    // 窄栏再叠一条左缘竖条太挤。
     Rectangle {
-        visible: item.selected
+        visible: item.selected && !item.collapsed
         width: 3
         height: item.height * 0.6
         anchors.verticalCenter: parent.verticalCenter

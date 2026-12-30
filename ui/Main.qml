@@ -60,8 +60,6 @@ ApplicationWindow {
            + (pageTitle !== "" ? " - " + pageTitle : "")
     color: Theme.bgRoot
 
-    // 导航栏是否展开(仅图标 <-> 图标+文字)
-    property bool navExpanded: true
     // 当前页面 key: home | drive | photos | passwords | bookmarks | settings
     property string currentKey: "home"
 
@@ -227,16 +225,21 @@ ApplicationWindow {
         spacing: 0
 
         // ══════════════════════════════════════════════════════════
-        //  导航栏 (通高)
+        //  导航栏 (通高, Clash Verge 同款窄图标栏)
+        //
+        //  ★ P11 改版(用户指定: "不要微软风格了, 做成 Clash 这种"):
+        //    固定窄宽图标栏 —— 顶部品牌 logo、纯图标导航(无文字,
+        //    悬停 ToolTip 补名)、选中项圆角高亮块、设置钉在底部。
+        //    没有展开/收起切换钮, 没有 navExpanded 状态(P9 的 WinUI
+        //    切换钮/窗格标题行方案随本次改版移除)。
+        //    名称与状态靠 ToolTip; 未启用类别 = 图标灰化, 悬停提示带
+        //    （未启用）; 云盘活动点在图标右上角(沿用折叠态位置)。
         // ══════════════════════════════════════════════════════════
         Rectangle {
             id: nav
             Layout.fillHeight: true
-            Layout.preferredWidth: win.navExpanded ? Theme.navW : Theme.navWMin
+            Layout.preferredWidth: Theme.navWMin
             color: Theme.navBg
-            Behavior on Layout.preferredWidth {
-                NumberAnimation { duration: Theme.durColor; easing.type: Easing.OutCubic }
-            }
 
             Rectangle {
                 anchors.right: parent.right
@@ -249,45 +252,15 @@ ApplicationWindow {
                 anchors.fill: parent
                 spacing: 0
 
-                // ── 顶部: 导航展开/收起切换钮 + 品牌行 ──
-                //
-                // ★ P9 按微软 NavigationView 原生做法重排(用户实测反馈:
-                //   "点击展开/收起时它自己不动、风格也不一致"):
-                //     WinUI 里这个切换钮**就是一个标准导航项** —— 同高
-                //     (navItemH)、同 4px 边距、同悬停圆角块、图标 x=16
-                //     与其他项一列, 收起时图标同样滑动居中。
-                //     之前它是"贴在左上角的裸图标": 无悬停底(只有图标
-                //     变色), 图标写死 x=20, 收起时别的图标都滑向居中、
-                //     唯独它僵在原地 —— 风格和动画都自成一套。
-                //   品牌标识随之独立成"窗格标题行"(WinUI 的 pane header
-                //     就在切换钮之下), 不再和切换钮挤同一行。
-                NavItem {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 4
-                    Layout.rightMargin: 4
-                    icon: "menu"
-                    // 切换钮不带文字标签(WinUI 同款), 收起后靠
-                    // ToolTip 给"这是干什么的"的语义
-                    text: ""
-                    tipText: win.navExpanded ? "收起导航" : "展开导航"
-                    // 跟随侧栏收展: 图标滑向/滑离居中, 与其他导航项同步
-                    collapsed: !win.navExpanded
-                    onActivated: win.navExpanded = !win.navExpanded
-                }
-
-                // ── 窗格标题行: 品牌图标 + 名称, 收起时整行淡出 ──
+                // ── 顶部: 品牌 logo ──
+                // 用打包进 qrc 的官方 iCloud 标志(彩色渐变矢量)。
+                // 全程序唯一使用彩色图标的位置 —— 品牌位就该是彩色的;
+                // 功能位一律用 NavIcon 的单色图元, 混色会显得突兀。
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 36
+                    Layout.preferredHeight: 48
                     color: "transparent"
-                    opacity: win.navExpanded ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
 
-                    // 用打包进 qrc 的官方 iCloud 标志(彩色渐变矢量)。
-                    // 这里是全程序唯一使用彩色图标的位置 —— 品牌位就该是彩色的;
-                    // 功能位一律用 NavIcon 的单色图元, 混色会显得突兀。
-                    // x=20 与导航图标左缘同一列(4px 边距 + 16 图标位)。
                     Image {
                         id: brandIcon
                         source: "qrc:/icons/icloud.svg"
@@ -295,7 +268,8 @@ ApplicationWindow {
                         sourceSize: Qt.size(40, 40)
                         width: 20
                         height: 20
-                        x: 20
+                        // 在 navWMin 宽的窄栏里水平居中
+                        anchors.horizontalCenter: parent.horizontalCenter
                         anchors.verticalCenter: parent.verticalCenter
                         smooth: true
                         mipmap: true
@@ -307,15 +281,15 @@ ApplicationWindow {
                                                           + source)
                     }
 
-                    Label {
-                        // 文字与导航文字同列(导航文字 x = 4 + 44)
-                        x: 48
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "iCloud 监控"
-                        color: Theme.textHi
-                        font.pixelSize: Theme.fsBody
-                        font.bold: true
+                    // 只读悬停: 补一条 ToolTip 说明这是什么程序
+                    MouseArea {
+                        id: brandArea
+                        anchors.fill: parent
+                        hoverEnabled: true
                     }
+                    ToolTip.visible: brandArea.containsMouse
+                    ToolTip.text: "iCloud 状态监控 v" + AppVersion
+                    ToolTip.delay: 500
                 }
 
                 // ── 首页(固定第一) ──
@@ -326,7 +300,7 @@ ApplicationWindow {
                     Layout.rightMargin: 4
                     text: "首页"
                     icon: "home"
-                    collapsed: !win.navExpanded
+                    collapsed: true
                     selected: win.currentKey === "home"
                     onActivated: win.currentKey = "home"
                 }
@@ -346,7 +320,7 @@ ApplicationWindow {
                         Layout.rightMargin: 4
                         text: Bridge.categoryName(modelData)
                         icon: win.iconFor(modelData)
-                        collapsed: !win.navExpanded
+                        collapsed: true
                         selected: win.currentKey === modelData
                         // 未启用类: 灰化 + 角标; 告警开关关掉后仍然能点进去看快照
                         dimmed: !win.catEnabled(modelData)
@@ -375,7 +349,7 @@ ApplicationWindow {
                     }
                 }
 
-                // 设置固定最底 —— UWP NavigationView 的惯例
+                // 设置固定最底 —— Clash Verge 同款: 齿轮钉在栏底
                 Item { Layout.fillHeight: true }
 
                 Rectangle {
@@ -392,7 +366,7 @@ ApplicationWindow {
                     Layout.rightMargin: 4
                     text: "设置"
                     icon: "settings"
-                    collapsed: !win.navExpanded
+                    collapsed: true
                     selected: win.currentKey === "settings"
                     onActivated: win.currentKey = "settings"
                 }
