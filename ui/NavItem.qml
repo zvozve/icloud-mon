@@ -25,6 +25,9 @@ Rectangle {
     // 该类有任务在跑
     property bool activity: false
     property string badgeText: ""
+    // 折叠态悬停提示的自定义文案。默认为空时退回 text;
+    // 无文字标签的项(如导航展开/收起切换钮)用它给出操作语义。
+    property string tipText: ""
     signal activated()
 
     // ── 侧边栏拖动排序(P6, 替代设置页的排序区) ──
@@ -252,6 +255,8 @@ Rectangle {
 
     // 折叠后看不到文字, 用 ToolTip 补上
     ToolTip.visible: item.collapsed && hover.containsMouse
-    ToolTip.text: item.dimmed ? (item.text + "（未启用）") : item.text
+    ToolTip.text: item.tipText !== ""
+                  ? item.tipText
+                  : (item.dimmed ? (item.text + "（未启用）") : item.text)
     ToolTip.delay: 500
 }

@@ -249,40 +249,45 @@ ApplicationWindow {
                 anchors.fill: parent
                 spacing: 0
 
-                // ── 顶部: 汉堡 + 标题 ──
-                // 行高与导航项同为 navItemH: 原本写死 48, 与导航项的 40
-                // 不一致, 汉堡行与首项的间距看起来比项间距大一截。
+                // ── 顶部: 导航展开/收起切换钮 + 品牌行 ──
+                //
+                // ★ P9 按微软 NavigationView 原生做法重排(用户实测反馈:
+                //   "点击展开/收起时它自己不动、风格也不一致"):
+                //     WinUI 里这个切换钮**就是一个标准导航项** —— 同高
+                //     (navItemH)、同 4px 边距、同悬停圆角块、图标 x=16
+                //     与其他项一列, 收起时图标同样滑动居中。
+                //     之前它是"贴在左上角的裸图标": 无悬停底(只有图标
+                //     变色), 图标写死 x=20, 收起时别的图标都滑向居中、
+                //     唯独它僵在原地 —— 风格和动画都自成一套。
+                //   品牌标识随之独立成"窗格标题行"(WinUI 的 pane header
+                //     就在切换钮之下), 不再和切换钮挤同一行。
+                NavItem {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 4
+                    Layout.rightMargin: 4
+                    icon: "menu"
+                    // 切换钮不带文字标签(WinUI 同款), 收起后靠
+                    // ToolTip 给"这是干什么的"的语义
+                    text: ""
+                    tipText: win.navExpanded ? "收起导航" : "展开导航"
+                    // 跟随侧栏收展: 图标滑向/滑离居中, 与其他导航项同步
+                    collapsed: !win.navExpanded
+                    onActivated: win.navExpanded = !win.navExpanded
+                }
+
+                // ── 窗格标题行: 品牌图标 + 名称, 收起时整行淡出 ──
                 Rectangle {
                     Layout.fillWidth: true
-                    height: Theme.navItemH
+                    Layout.preferredHeight: 36
                     color: "transparent"
+                    opacity: win.navExpanded ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
 
-                    MouseArea {
-                        id: menuBtn
-                        width: 48
-                        height: parent.height
-                        anchors.left: parent.left
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: win.navExpanded = !win.navExpanded
-
-                        NavIcon {
-                            // 与导航项图标同一条左缘线: 导航项在 4px 外边距里
-                            // 再留 16px, 绝对位置 = 20; 汉堡行自身无边距,
-                            // 直接给 20 才能对齐(原来居中在 48px 按钮里,
-                            // 左缘和下面的图标差了好几像素)。
-                            x: 20
-                            anchors.verticalCenter: parent.verticalCenter
-                            kind: "menu"
-                            color: menuBtn.containsMouse ? Theme.textHi
-                                                         : Theme.textMid
-                        }
-                    }
-
-                    // ── 品牌图标 ──
                     // 用打包进 qrc 的官方 iCloud 标志(彩色渐变矢量)。
                     // 这里是全程序唯一使用彩色图标的位置 —— 品牌位就该是彩色的;
                     // 功能位一律用 NavIcon 的单色图元, 混色会显得突兀。
+                    // x=20 与导航图标左缘同一列(4px 边距 + 16 图标位)。
                     Image {
                         id: brandIcon
                         source: "qrc:/icons/icloud.svg"
@@ -290,8 +295,7 @@ ApplicationWindow {
                         sourceSize: Qt.size(40, 40)
                         width: 20
                         height: 20
-                        anchors.left: menuBtn.right
-                        anchors.leftMargin: 2
+                        x: 20
                         anchors.verticalCenter: parent.verticalCenter
                         smooth: true
                         mipmap: true
@@ -301,23 +305,16 @@ ApplicationWindow {
                         onStatusChanged: if (status === Image.Error)
                                              console.warn("品牌图标加载失败(检查 qsvg 插件): "
                                                           + source)
-                        // 折叠态整个导航只有 52px 宽, 放不下图标, 淡出
-                        opacity: win.navExpanded ? 1 : 0
-                        visible: opacity > 0
-                        Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
                     }
 
                     Label {
-                        anchors.left: brandIcon.right
-                        anchors.leftMargin: 8
+                        // 文字与导航文字同列(导航文字 x = 4 + 44)
+                        x: 48
                         anchors.verticalCenter: parent.verticalCenter
                         text: "iCloud 监控"
                         color: Theme.textHi
                         font.pixelSize: Theme.fsBody
                         font.bold: true
-                        opacity: win.navExpanded ? 1 : 0
-                        visible: opacity > 0
-                        Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
                     }
                 }
 
