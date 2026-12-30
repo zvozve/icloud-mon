@@ -144,71 +144,32 @@ Item {
                         //   顶栏重复两份, 白白占掉控制面板的横向空间。
                     }
 
-                    // ── 第二行: 进程 + 游标(同一排, 用弹性空隙隔开) ──
+                    // ── 第二行: 进程(游标已移入云盘页状态 hero, P3) ──
                     //
-                    // 进程与游标都是"开关/程序运行得好不好"的佐证, 并列一行
-                    // 比上下两行更紧凑, 也让上面那排控件的宽度压力小一些。
+                    // 游标描述"本地/服务端各自同步到哪一条", 是云盘事实,
+                    // 不是软件开关状态 —— 按方案 6.2/6.3 归云盘页 hero,
+                    // 首页控制区(P5 收一行)不再重复展示。
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         spacing: 6
-                        // 进程与游标任一为空时整行隐藏, 避免出现空行
-                        visible: Bridge.icloudProcesses !== "" || Bridge.rankText !== ""
+                        visible: Bridge.icloudProcesses !== ""
 
                         Label {
                             text: "进程"
                             color: Theme.textLo
                             font.pixelSize: Theme.fsTiny
-                            visible: Bridge.icloudProcesses !== ""
                         }
                         Label {
                             text: Bridge.icloudProcesses
                             color: Bridge.icloudRunning ? Theme.textMid : Theme.err
                             font.pixelSize: Theme.fsTiny
                             font.family: "Consolas, monospace"
-                            // ★ 宽度分配: 进程用 Layout.fillWidth(可压缩), 但把**最小宽度压到 0**;
-                            //   游标给一个明确的 minimumWidth, 保证它不会被压没。
-                            //   原来两者都 fillWidth + minimumWidth:0 等分, 结果
-                            //   进程被截成 "ApplePhotoSt..."、游标被截成 "-> ..."
-                            //   (结尾"已追平"看不到), 两边都没读全。
-                            //   现在: 进程可让、游标优先完整 —— 少看一个 exe 名
-                            //   不影响判断, 但"已追平/未追平"是结论, 必须看到。
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
-                            Layout.preferredWidth: 3
                             // 进程名可能很长(4 个 exe 逗号连接),
                             // 必须能省略收尾, 否则会把布局撑开
                             elide: Text.ElideRight
-                            visible: Bridge.icloudProcesses !== ""
-                        }
-
-                        Rectangle {
-                            width: 1; height: 12
-                            color: Theme.border
-                            Layout.alignment: Qt.AlignVCenter
-                            visible: Bridge.icloudProcesses !== ""
-                                           && Bridge.rankText !== ""
-                        }
-
-                        Label {
-                            text: Bridge.inSync ? "\u2713" : "\u27F3"
-                            color: Bridge.inSync ? Theme.ok : Theme.warn
-                            font.pixelSize: Theme.fsSmall
-                            font.bold: true
-                            visible: Bridge.rankText !== ""
-                        }
-                        Label {
-                            text: Bridge.rankText
-                            color: Theme.textLo
-                            font.pixelSize: Theme.fsTiny
-                            font.family: "Consolas, monospace"
-                            // 游标设一个最小宽度(150px 够放下
-                            // "client=2522 server=2522 待应用=0 -> 已追平"),
-                            // 这样空间不够时被压缩的是进程名(可省略),
-                            // 游标的"已追平/未追平"结论永远可见。
-                            Layout.minimumWidth: 150
-                            elide: Text.ElideRight
-                            visible: Bridge.rankText !== ""
                         }
                     }
                 }
