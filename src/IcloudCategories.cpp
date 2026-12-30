@@ -18,6 +18,12 @@ namespace icloud {
 
 namespace {
 
+// P5: 千分位格式化(首页卡片核心数字用)。C locale 的分组符就是逗号。
+QString commaNumber(int v)
+{
+    return QLocale::c().toString(static_cast<qlonglong>(v));
+}
+
 // ── 复制 db + -wal + -shm 到进程级临时目录后只读打开 ──────────────
 // 与读 iCloudDrive.db 同样的两个理由:
 //   1. 直接打开会撞 iCloud 的独占锁
@@ -204,11 +210,15 @@ CategoryStatus IcloudCategories::readDrive(const Snapshot &snap)
                         ? QStringLiteral("数据库不可读")
                         : snap.stateDetail();
         c.note = QStringLiteral("iCloudDrive.db 不可读, 仅能显示后台任务状态。");
+        c.coreNum = QStringLiteral("—");
         c.details.append({ QStringLiteral("后台任务"), c.autoWhy });
         return c;
     }
 
     const QueueStat &q = snap.queue;
+    // P5: 核心数字 = 真实待处理项(排除仅云端, 口径与首页详情一致)
+    c.coreNum   = commaNumber(snap.pendingItems.size() + snap.pendingDirCount);
+    c.coreLabel = QStringLiteral("项待处理");
     c.summary = QStringLiteral("%1 · 上传 %2 · 下载 %3 · 删除 %4")
                     .arg(snap.stateName())
                     .arg(q.needUpCount)
@@ -307,12 +317,17 @@ CategoryStatus IcloudCategories::readPhotos()
     if (m.ok == false && !err.isEmpty())
         c.details.append({ QStringLiteral("读取媒体流库"), err });
 
-    if (c.hasData)
+    if (c.hasData) {
+        c.coreNum   = nLib < 0 ? QStringLiteral("—") : commaNumber(nLib);
+        c.coreLabel = QStringLiteral("行图库记录");
         c.summary = QStringLiteral("%1 个图库 · 缩略图 %2")
                         .arg(nLib < 0 ? 0 : nLib)
                         .arg(thumbsHi < 0 ? 0 : thumbsHi);
-    else
+    } else {
         c.summary = QStringLiteral("本地无相册数据");
+        c.coreNum   = QStringLiteral("—");
+        c.coreLabel = QStringLiteral("行图库记录");
+    }
 
     c.note = QStringLiteral(
         "iCloud 未暴露相册的同步进度, 这里只能给出本地图库与缩略图的实有数据。"
@@ -358,10 +373,16 @@ CategoryStatus IcloudCategories::readPasswords()
     if (!k.ok && !err.isEmpty() && err != QStringLiteral("文件不存在"))
         c.details.append({ QStringLiteral("读取钥匙串库"), err });
 
-    c.summary = c.hasData
-        ? QStringLiteral("本地钥匙串 %1 条")
-              .arg((nInet < 0 ? 0 : nInet) + (nGenp < 0 ? 0 : nGenp))
-        : QStringLiteral("本地无钥匙串数据");
+    if (c.hasData) {
+        c.coreNum   = commaNumber((nInet < 0 ? 0 : nInet) + (nGenp < 0 ? 0 : nGenp));
+        c.coreLabel = QStringLiteral("条密码");
+        c.summary = QStringLiteral("本地钥匙串 %1 条")
+                        .arg((nInet < 0 ? 0 : nInet) + (nGenp < 0 ? 0 : nGenp));
+    } else {
+        c.summary = QStringLiteral("本地无钥匙串数据");
+        c.coreNum   = QStringLiteral("—");
+        c.coreLabel = QStringLiteral("条密码");
+    }
 
     // 这一条很重要: 自动检测在这里是**不可靠的**, 明确说出来
     c.note = QStringLiteral(
@@ -417,10 +438,16 @@ CategoryStatus IcloudCategories::readBookmarks()
     if (!b.ok && !err.isEmpty() && err != QStringLiteral("文件不存在"))
         c.details.append({ QStringLiteral("读取书签库"), err });
 
-    c.summary = c.hasData
-        ? QStringLiteral("本地 %1 条 / 云端 %2 条")
-              .arg(nCli < 0 ? 0 : nCli).arg(nSrv < 0 ? 0 : nSrv)
-        : QStringLiteral("本地无书签数据");
+    if (c.hasData) {
+        c.coreNum   = nSync < 0 ? QStringLiteral("—") : commaNumber(nSync);
+        c.coreLabel = QStringLiteral("条同步记录");
+        c.summary = QStringLiteral("本地 %1 条 / 云端 %2 条")
+                        .arg(nCli < 0 ? 0 : nCli).arg(nSrv < 0 ? 0 : nSrv);
+    } else {
+        c.summary = QStringLiteral("本地无书签数据");
+        c.coreNum   = QStringLiteral("—");
+        c.coreLabel = QStringLiteral("条同步记录");
+    }
 
     c.note = QStringLiteral(
         "注意: 书签没有对应的后台任务开关, 自动检测无法判断是否启用, "

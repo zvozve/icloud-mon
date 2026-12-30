@@ -87,6 +87,19 @@ Rectangle {
                 elide: Text.ElideRight
             }
 
+            // 进程列表: P5 按 6.2 从首页控制区移入 —— 它与游标同属
+            // "iCloud 跑得怎么样"的事实链, 归云盘页; 首页收一行后不再重复。
+            Label {
+                text: "进程 " + Bridge.icloudProcesses
+                visible: Bridge.icloudProcesses !== ""
+                color: Bridge.icloudRunning ? Theme.textLo : Theme.err
+                font.pixelSize: Theme.fsTiny
+                font.family: "Consolas, monospace"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                elide: Text.ElideRight
+            }
+
             // 最近错误: 与状态同列, 有错才占行。
             Label {
                 text: Bridge.lastError

@@ -1,10 +1,14 @@
 // ======================================================================
-//  HomePage.qml  -  首页
+//  HomePage.qml  -  首页 (P5 仪表盘)
 //
-//  只做一件事: 一眼看清四类同步 (云盘/相册/密码/书签) 各自的启用状态。
-//  细节全部下沉到各自页面, 这里不放任何队列或明细。
+//  回答一个问题: 四类同步各自开着吗、各自的核心数字是多少。
 //
-//  未启用的类别必须**明显区分**: 整体降透明度 + 灰色描边 + 「未启用」角标。
+//  P5 按 6.2 改:
+//    - 控制面板收成**一行**(状态 + 开关 + 版本): 采样时刻/刷新在顶栏(P2),
+//      游标在云盘 hero(P3), 进程也移入云盘 hero —— 入口页不再当控制台。
+//    - 类别卡 2×2 网格: 每卡一个核心数字(Bridge.categories 的 coreNum,
+//      来自现有统计, 不新增查询), 未启用卡灰化显示, 与侧边栏一致。
+//    - "点卡片进入..."教学文案删除(H3): 改为卡片悬停 ToolTip。
 // ======================================================================
 import QtQuick 2.15
 import QtQuick.Controls 2.15
@@ -13,16 +17,10 @@ import QtQuick.Layouts 1.15
 Item {
     id: page
 
-    // 只显示**已启用**的类别。需求: 设置里关掉的类别, 主页与侧边栏一致隐藏。
-    // 直接给 Repeater 一个过滤后的数组即可 —— 委托仍然拿 modelData.enabled
-    // 等字段, 结构不变。
-    readonly property var enabledCats: {
-        var list = Bridge.categories
-        var out = []
-        for (var i = 0; i < list.length; ++i)
-            if (list[i].enabled === true) out.push(list[i])
-        return out
-    }
+    // P5: 四类全部显示(2×2 网格), 未启用的灰化 + 角标, 与侧边栏一致 ——
+    // 不再"直接消失": 入口页就该给出全部四类的结论, 关掉的那类也要能
+    // 一眼看到"它现在是关的"。
+    readonly property var allCats: Bridge.categories
 
     Flickable {
         id: body
@@ -33,8 +31,6 @@ Item {
         //   QML Flickable: Binding loop detected for property "contentHeight".
         // 而且它本来就多余: 内容不足一屏时下面的 ScrollBar policy 自己会判
         // 成 AlwaysOff, 不需要靠撑大 contentHeight 来消除滚动条。
-        // 上下留白必须与 col 的 y 偏移(Theme.spXL)和底部收尾一致,
-        // 否则底部会多出或少掉一段空白。
         contentHeight: col.implicitHeight + Theme.spL * 2
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -49,196 +45,147 @@ Item {
             width: body.width - Theme.spL * 2
             x: Theme.spL
             y: Theme.spL
-            spacing: Theme.sp
+            spacing: Theme.spL
 
-            // ── iCloud 控制区 ──
+            // ── iCloud 控制区(P5 收一行) ──
             //
             // ★ 原先这些控件在顶部固定栏(顶栏)里, 但顶栏是所有页面共用的,
             //   "启停 iCloud"这种全局操作挂在每个页面的顶栏上并不合适
             //   (书签页/密码页顶部也摆一个 iCloud 开关, 与该页内容无关)。
             //   现移到首页: 首页是应用的入口页, 全局操作放这里最自然。
-            // ── iCloud 运行状态面板(开关 + 进程 + 游标, 合并为一个) ──
             //
-            // ★ 原来这里是**两个**独立面板: 上面的"开关组"和下面的
-            //   "进程+游标"。虽然是同一条信息链(开关 → 实际跑了哪些进程
-            //   → 游标是否追平), 但拆成两块就被上下边框割裂, 看起来像
-            //   两件不相关的事。已合并成一个面板, 内部两行 —— 上边框只画
-            //   一次, 进程与开关的因果关系连着读下来。
-            //
-            //   高度按内容算(内部 ColumnLayout 自撑): 第一行约 30,
-            //   第二行(进程+游标同排)约 18, 加边距与行距。
+            // ★ P5 收一行: 只留 状态 + 开关 + 版本。采样时刻/刷新在顶栏(P2),
+            //   游标在云盘 hero(P3), 进程也移入云盘 hero —— 都不是入口页
+            //   该回答的问题。
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: statusCol.implicitHeight + Theme.spL * 2
+                implicitHeight: controlRow.implicitHeight + Theme.spL * 2
                 color: Theme.bgPanel
                 radius: Theme.radius
                 border.color: Theme.border
                 border.width: 1
 
-                ColumnLayout {
-                    id: statusCol
+                RowLayout {
+                    id: controlRow
                     anchors.fill: parent
                     anchors.margins: Theme.spL
                     spacing: Theme.sp
 
-                    // ── 第一行: iCloud + 启停开关 + 版本 + 采样 + 刷新 ──
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        spacing: Theme.sp
-
-                        Label {
-                            text: "iCloud"
-                            color: Theme.textHi
-                            font.pixelSize: Theme.fsBig
-                            font.bold: true
-                        }
-
-                        Rectangle {
-                            width: 1; height: 20
-                            color: Theme.border
-                            Layout.alignment: Qt.AlignVCenter
-                        }
-
-                        Label {
-                            text: Bridge.icloudRunning ? "运行中" : "已停止"
-                            color: Bridge.icloudRunning ? Theme.ok : Theme.err
-                            font.pixelSize: Theme.fsBody
-                            font.bold: true
-                        }
-
-                        AppSwitch {
-                            id: icloudSwitch
-                            // ★ 开关状态完全由后端进程事实驱动。
-                            //   **绝对不要在这里写 `checked = ...`** ——
-                            //   那是对绑定属性的 JS 赋值, 会把
-                            //   `checked: Bridge.icloudRunning` 这个绑定删除
-                            //   (QML 规则: C++ 内部写属性不移除绑定, JS 赋值会)。
-                            //   绑定一旦被删, checked 永久停在用户最后拨到的值,
-                            //   不再跟随真实进程状态。点击只调后端动作,
-                            //   由 onProcTimer 经 icloudStateChanged 推回来。
-                            checked: Bridge.icloudRunning
-                            enabled: !Bridge.busyRestarting
-                            onToggled: {
-                                if (checked) Bridge.startIcloud()
-                                else         Bridge.stopIcloud()
-                            }
-                            ToolTip.visible: hovered
-                            ToolTip.text: Bridge.icloudRunning
-                                          ? "点一下停止 iCloud"
-                                          : "点一下启动 iCloud"
-                            ToolTip.delay: 500
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        Label {
-                            text: Bridge.dbOk ? ("v" + Bridge.clientVersion)
-                                              : "数据库不可读"
-                            color: Bridge.dbOk ? Theme.textLo : Theme.err
-                            font.pixelSize: Theme.fsSmall
-                        }
-
-                        // ★ 采样时刻与刷新按钮已上移到全局顶栏(P2)。
-                        //   这两项现在是每一页都有的, 留在这里只会在首页与
-                        //   顶栏重复两份, 白白占掉控制面板的横向空间。
+                    Label {
+                        text: "iCloud"
+                        color: Theme.textHi
+                        font.pixelSize: Theme.fsBig
+                        font.bold: true
                     }
 
-                    // ── 第二行: 进程(游标已移入云盘页状态 hero, P3) ──
-                    //
-                    // 游标描述"本地/服务端各自同步到哪一条", 是云盘事实,
-                    // 不是软件开关状态 —— 按方案 6.2/6.3 归云盘页 hero,
-                    // 首页控制区(P5 收一行)不再重复展示。
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        spacing: 6
-                        visible: Bridge.icloudProcesses !== ""
+                    Rectangle {
+                        width: 1; height: 20
+                        color: Theme.border
+                        Layout.alignment: Qt.AlignVCenter
+                    }
 
-                        Label {
-                            text: "进程"
-                            color: Theme.textLo
-                            font.pixelSize: Theme.fsTiny
+                    Label {
+                        text: Bridge.icloudRunning ? "运行中" : "已停止"
+                        color: Bridge.icloudRunning ? Theme.ok : Theme.err
+                        font.pixelSize: Theme.fsBody
+                        font.bold: true
+                    }
+
+                    AppSwitch {
+                        id: icloudSwitch
+                        // ★ 开关状态完全由后端进程事实驱动。
+                        //   **绝对不要在这里写 `checked = ...`** ——
+                        //   那是对绑定属性的 JS 赋值, 会把
+                        //   `checked: Bridge.icloudRunning` 这个绑定删除
+                        //   (QML 规则: C++ 内部写属性不移除绑定, JS 赋值会)。
+                        //   绑定一旦被删, checked 永久停在用户最后拨到的值,
+                        //   不再跟随真实进程状态。点击只调后端动作,
+                        //   由 onProcTimer 经 icloudStateChanged 推回来。
+                        checked: Bridge.icloudRunning
+                        enabled: !Bridge.busyRestarting
+                        onToggled: {
+                            if (checked) Bridge.startIcloud()
+                            else         Bridge.stopIcloud()
                         }
-                        Label {
-                            text: Bridge.icloudProcesses
-                            color: Bridge.icloudRunning ? Theme.textMid : Theme.err
-                            font.pixelSize: Theme.fsTiny
-                            font.family: "Consolas, monospace"
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            // 进程名可能很长(4 个 exe 逗号连接),
-                            // 必须能省略收尾, 否则会把布局撑开
-                            elide: Text.ElideRight
-                        }
+                        ToolTip.visible: hovered
+                        ToolTip.text: Bridge.icloudRunning
+                                      ? "点一下停止 iCloud"
+                                      : "点一下启动 iCloud"
+                        ToolTip.delay: 500
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Label {
+                        text: Bridge.dbOk ? ("v" + Bridge.clientVersion)
+                                          : "数据库不可读"
+                        color: Bridge.dbOk ? Theme.textLo : Theme.err
+                        font.pixelSize: Theme.fsSmall
                     }
                 }
             }
 
-            Label {
-                text: "点卡片进入对应页面看细节。未启用的类别已隐藏(可在设置里改)。"
-                color: Theme.textLo
-                font.pixelSize: Theme.fsSmall
-            }
-
-            // ── 卡死告警(软件自身状态) ──
+            // ── 类别卡 2×2 网格(P5, 方案 6.2) ──
             //
-            // ★ 从云盘页搬到这里。
-            //   卡死/进程/游标是**软件与 iCloud 进程的状态**, 虽然数据来自
-            //   iCloudDrive.db, 但它描述的是"程序运行得怎么样", 而不是
-            //   "云盘里有什么文件"。放在云盘页会让人误以为只有打开云盘页
-            //   才能看到告警 —— 出问题时最该第一时间看到的地方反而是首页。
-            // ★ 告警横幅已上移到 Main 层(顶栏下方), 任何页面都能看到。
-            //   它在这里时只在首页可见: 用户在书签页碰到卡死就只能靠猜。
+            // 每卡: 状态灯 + 类名 + [核心数字 + 单位] + 一句话摘要 + 查看详情。
+            // 核心数字来自 Bridge.categories 的 coreNum/coreLabel(C++ 侧从
+            // 现有统计取, 不新增查询): 云盘=待处理项 / 相册=图库记录 /
+            // 密码=钥匙串条目 / 书签=同步记录。
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: Theme.spL
+                rowSpacing: Theme.spL
 
-            Repeater {
-                model: page.enabledCats
+                Repeater {
+                    model: page.allCats
 
-                delegate: Rectangle {
-                    id: card
-                    required property var modelData
-                    required property int index
+                    delegate: Rectangle {
+                        id: card
+                        required property var modelData
 
-                    // 注意: 不要把这个属性叫 "on" —— 会和 onXxx 信号处理器
-                    // 的语法前缀擦边, 叫 isOn 更稳。
-                    readonly property bool isOn: modelData.enabled === true
+                        // 注意: 不要把这个属性叫 "on" —— 会和 onXxx 信号处理器
+                        // 的语法前缀擦边, 叫 isOn 更稳。
+                        readonly property bool isOn: modelData.enabled === true
+                        // C++ 侧 coreNum 缺省时(undefined)按无数字处理
+                        readonly property bool hasCore:
+                            modelData.coreNum !== undefined
+                            && modelData.coreNum !== "—"
+                            && modelData.coreNum !== ""
 
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 96
-                    // 悬停规则(见 Theme 悬停段): 底色升一档 + 边框转 info,
-                    // **不叠半透明覆盖层**。bgPanel -> bgCard 在两种主题下都是变亮;
-                    // 而之前那层 35% bgHover 在浅色主题下是整卡发灰, 并且
-                    // anchors.fill 的覆盖层会把 1px 边框一起盖掉 —— 边缘瞬闯糊掉。
-                    color: cardArea.containsMouse ? Theme.bgCard : Theme.bgPanel
-                    Behavior on color { ColorAnimation { duration: Theme.durHover } }
-                    radius: Theme.radius
-                    border.width: 1
-                    border.color: cardArea.containsMouse ? Theme.info
-                                                         : (isOn ? Theme.border : Theme.borderHi)
-                    Behavior on border.color { ColorAnimation { duration: Theme.durHover } }
-                    // 未启用整体压暗, 和启用的一眼区分
-                    opacity: isOn ? 1.0 : 0.55
-                    Behavior on opacity { NumberAnimation { duration: Theme.durColor } }
+                        Layout.fillWidth: true
+                        // 2×2 网格里同排两卡高度必须一致, 用统一卡高:
+                        // 状态行 20 + 数字行 30 + 摘要 17 + 上下边距 32 + 行距 8
+                        Layout.preferredHeight: 112
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: Theme.spL
-                        spacing: Theme.spL
-
-                        // ── 启用状态灯 ──
-                        StatusDot {
-                            size: Theme.dotLg
-                            dotColor: card.isOn ? Theme.ok : Theme.textLo
-                            Layout.alignment: Qt.AlignVCenter
-                        }
+                        // 悬停规则(见 Theme 悬停段): 底色升一档 + 边框转 info,
+                        // **不叠半透明覆盖层**。bgPanel -> bgCard 在两种主题下都是变亮。
+                        color: cardArea.containsMouse ? Theme.bgCard : Theme.bgPanel
+                        Behavior on color { ColorAnimation { duration: Theme.durHover } }
+                        radius: Theme.radius
+                        border.width: 1
+                        border.color: cardArea.containsMouse ? Theme.info
+                                                             : (isOn ? Theme.border : Theme.borderHi)
+                        Behavior on border.color { ColorAnimation { duration: Theme.durHover } }
+                        // 未启用整体压暗, 和启用的一眼区分
+                        opacity: isOn ? 1.0 : 0.55
+                        Behavior on opacity { NumberAnimation { duration: Theme.durColor } }
 
                         ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignVCenter
-                            spacing: 3
+                            anchors.fill: parent
+                            anchors.margins: Theme.spL
+                            spacing: 4
 
+                            // ── 状态行 ──
                             RowLayout {
+                                Layout.fillWidth: true
                                 spacing: 8
+
+                                StatusDot {
+                                    size: Theme.dotLg
+                                    dotColor: card.isOn ? Theme.ok : Theme.textLo
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
                                 Label {
                                     text: card.modelData.name
                                     color: card.isOn ? Theme.textHi : Theme.textMid
@@ -261,8 +208,47 @@ Item {
                                         font.pixelSize: Theme.fsTiny
                                     }
                                 }
+                                Item { Layout.fillWidth: true }
+                                Label {
+                                    // 显式的进入语义(H2), 不再只有整行可点
+                                    text: "查看详情 ›"
+                                    color: Theme.textLo
+                                    font.pixelSize: Theme.fsTiny
+                                }
                             }
 
+                            // ── 核心数字行 ──
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                Label {
+                                    // 启用: 核心数字(千分位, C++ 已格式化)
+                                    // 未启用/无数据: 不硬造数字, 直接说状态。
+                                    // ★ 别用"—"这类符号: 在部分字体回退下会被
+                                    //   渲染成实心竖条(实测), 文字说明最稳。
+                                    text: card.isOn && card.hasCore
+                                          ? card.modelData.coreNum
+                                          : (card.isOn ? "无数据" : "未启用")
+                                    color: card.isOn && card.hasCore ? Theme.textHi
+                                                                     : Theme.textLo
+                                    font.pixelSize: card.isOn && card.hasCore
+                                                    ? Theme.fsHuge : Theme.fsTitle
+                                    font.bold: true
+                                    font.family: card.isOn && card.hasCore
+                                                 ? "Consolas, monospace" : ""
+                                }
+                                Label {
+                                    visible: card.isOn && card.hasCore
+                                    text: card.modelData.coreLabel !== undefined
+                                          ? card.modelData.coreLabel : ""
+                                    color: Theme.textLo
+                                    font.pixelSize: Theme.fsSmall
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
+                            }
+
+                            // ── 摘要行 ──
                             Label {
                                 text: card.modelData.summary
                                 color: Theme.textMid
@@ -270,30 +256,24 @@ Item {
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
                             }
-
-                            Label {
-                                // 手动指定过就说清来源, 让用户知道当前值不是自动检测的
-                                visible: card.modelData.userSet === true
-                                text: "启用状态：手动指定"
-                                color: Theme.textLo
-                                font.pixelSize: Theme.fsTiny
-                            }
                         }
 
-                        Label {
-                            Layout.alignment: Qt.AlignVCenter
-                            text: "›"
-                            color: Theme.textLo
-                            font.pixelSize: Theme.fsBig
-                        }
-                    }
+                        // H3: 教学文案移入悬停提示
+                        ToolTip.visible: cardArea.containsMouse
+                        ToolTip.text: card.isOn
+                                      ? ("进入「" + card.modelData.name
+                                         + "」页看明细\n" + card.modelData.summary)
+                                      : ("「" + card.modelData.name
+                                         + "」当前未启用, 页面为只读快照\n可在设置 → 导航与类别里开启")
+                        ToolTip.delay: 500
 
-                    MouseArea {
-                        id: cardArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: win.currentKey = card.modelData.key
+                        MouseArea {
+                            id: cardArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: win.currentKey = card.modelData.key
+                        }
                     }
                 }
             }

@@ -52,6 +52,13 @@ struct CategoryStatus
     QString summary;           // 首页卡片上的一句话
     QString note;              // 该类别页的补充说明(例如"iCloud 未暴露同步计数")
     QVector<CatDetail> details;
+
+    // ── P5 首页仪表盘: 每类一个"核心数字" ──
+    // 来自现有 payload/统计, 不新增查询。coreNum 是**已格式化**的展示串
+    // (千分位/"—"), coreLabel 是单位说明("项待处理"/"条同步记录"…)。
+    // coreNum 为 "—" 时首页卡片不显示数字行。
+    QString coreNum;
+    QString coreLabel;
 };
 
 // 四类的固定顺序(与 iCloud 设置界面一致)

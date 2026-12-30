@@ -809,6 +809,9 @@ QVariantList Bridge::categories() const
         m.insert(QStringLiteral("hasData"),  c.hasData);
         m.insert(QStringLiteral("note"),     c.note);
         m.insert(QStringLiteral("details"),  det);
+        // P5 首页仪表盘: 核心数字(已格式化) + 单位说明
+        m.insert(QStringLiteral("coreNum"),   c.coreNum);
+        m.insert(QStringLiteral("coreLabel"), c.coreLabel);
         out.append(m);
     }
     return out;
